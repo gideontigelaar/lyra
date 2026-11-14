@@ -31,8 +31,14 @@ $base = dirname($_SERVER['SCRIPT_NAME']);
 $uri = explode('?', $_SERVER['REQUEST_URI'], 2)[0];
 $path = '/' . trim(substr($uri, strlen($base)), '/');
 
-foreach ($routes as $route => $methods) {
-    if (preg_match('#^' . preg_replace('#\\\\\{\w+\\\\\}#', '([^/]+)', preg_quote($route, '#')) . '$#', $path, $match)) {
+// The first route the path matches, with the parts of the path its placeholders stand for.
+$methods = [];
+$match = [];
+
+foreach ($routes as $route => $candidate) {
+    if (preg_match('#^' . preg_replace('#\\\\\{\w+\\\\\}#', '([^/]+)', preg_quote($route, '#')) . '$#', $path, $found)) {
+        $methods = $candidate;
+        $match = $found;
         break;
     }
 }
