@@ -8,10 +8,12 @@ interface Props {
 }
 
 const { title, app = false } = Astro.props;
+// The page keeps room for a scrollbar, so the layout doesn't shift when one comes or goes. Without it, a page that only
+// scrolls by a few pixels in a narrow window can flicker between having one and not.
 ---
 
 <!doctype html>
-<html lang="en" class="has-[dialog[open]]:overflow-hidden has-[dialog[open]]:overscroll-none motion-reduce:**:transition-none!">
+<html lang="en" class="[scrollbar-gutter:stable] has-[dialog[open]]:overflow-hidden has-[dialog[open]]:overscroll-none motion-reduce:**:transition-none!">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />

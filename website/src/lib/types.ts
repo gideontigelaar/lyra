@@ -41,7 +41,8 @@ export interface Telemetry {
   temperature?: number;
   pending?: number;
   dropped?: number;
-  build?: string;
+  // When its firmware was built, in Unix seconds. Firmware from before sends the date and time it was built at, without a zone.
+  build?: number | string;
 }
 
 // What happened to a source over the last 7 days.

@@ -338,7 +338,9 @@ void Relay::sendTelemetry(uint32_t now_ms) {
     doc["largest_block"] = ESP.getMaxAllocHeap();
     doc["pending"] = static_cast<unsigned>(_pending.size() + _store.count());
     doc["dropped"] = _dropped;
-    doc["build"] = __DATE__ " " __TIME__;
+#ifdef BUILD_TIME
+    doc["build"] = static_cast<uint32_t>(BUILD_TIME);
+#endif
 
     float temperature = temperatureRead();
 

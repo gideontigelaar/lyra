@@ -35,6 +35,9 @@ export const formatDate = (time: number | Date, format: Format) => formatter(for
 
 export const formatDateRange = (from: number | Date, to: number | Date, format: Format) => formatter(format).formatRange(from, to);
 
+// A date and a time, like "Sat, 14 Nov 2026, 13:24".
+export const formatDateTime = (time: number | Date) => `${formatDate(time, 'dateLong')}, ${formatDate(time, 'time')}`;
+
 // Two clock times, like "23:00–00:00". The range formatter would add both dates when they're on different days.
 export const timeRange = (from: number | Date, to: number | Date) => `${formatDate(from, 'time')}–${formatDate(to, 'time')}`;
 

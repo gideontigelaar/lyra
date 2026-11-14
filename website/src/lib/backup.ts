@@ -1,8 +1,9 @@
 import { api, apiText } from './api';
 import { formatNumber } from './format';
 import type { Sensor } from './types';
+import { isoDate, timeZone } from './zone';
 
-// A backup is a CSV file of every reading of a sensor: the time in UTC, the value's name, the value and its unit, in the units they're stored in.
+// A backup is a CSV file of every reading of a sensor: the time in the chosen time zone with its offset, the value's name, the value and its unit, in the units they're stored in.
 type Row = [metric: string, time: string, value: number, unit?: string];
 
 // Readings go to the API in parts that fit its request size.
@@ -13,10 +14,10 @@ const iso = (time: number) => new Date(time).toISOString().replace(/\.\d{3}Z$/, 
 const count = (n: number, one: string, more: string) => `${formatNumber(n, 0)} ${n === 1 ? one : more}`;
 
 export const exportReadings = async (sensor: Sensor) => {
-  const csv = (await apiText(`/readings/export?sensor=${sensor.id}`)).replace(/^\uFEFF/, '');
+  const csv = (await apiText(`/readings/export?sensor=${sensor.id}&tz=${encodeURIComponent(timeZone())}`)).replace(/^\uFEFF/, '');
   // Reading the response drops its byte order mark, which Excel needs to read °C right.
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv' }));
-  const name = `${sensor.name.replace(/[\\/:*?"<>|]/g, '')} ${new Date().toLocaleDateString('sv')}.csv`;
+  const name = `${sensor.name.replace(/[\\/:*?"<>|]/g, '')} ${isoDate(Date.now())}.csv`;
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return `Exported ${count(csv.split('\n').filter(Boolean).length - 1, 'reading', 'readings')}`;

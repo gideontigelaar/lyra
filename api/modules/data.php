@@ -229,6 +229,15 @@ function export_readings(): never
     );
     $stmt->execute([$sensor]);
 
+    // Times are in the time zone the website asks for, with their offset. Without one, they are in UTC.
+    try {
+        $zone = new DateTimeZone(is_string($_GET['tz'] ?? null) ? $_GET['tz'] : 'UTC');
+    } catch (DateInvalidTimeZoneException) {
+        respond(400, ['error' => 'unknown time zone']);
+    }
+
+    $utc = new DateTimeZone('UTC');
+
     header('Content-Type: text/csv; charset=utf-8');
     header("Content-Disposition: attachment; filename=\"sensor-$sensor.csv\"");
     header('Cache-Control: no-store');
@@ -236,7 +245,8 @@ function export_readings(): never
     echo "\u{FEFF}time,metric,value,unit\n";
 
     foreach ($stmt as $row) {
-        echo iso_time($row['measured_at']), ',', $row['name'], ',', $row['value'], ',', $row['unit'], "\n";
+        $time = (new DateTimeImmutable($row['measured_at'], $utc))->setTimezone($zone)->format('Y-m-d\TH:i:sP');
+        echo str_replace('+00:00', 'Z', $time), ',', $row['name'], ',', $row['value'], ',', $row['unit'], "\n";
     }
 
     exit;

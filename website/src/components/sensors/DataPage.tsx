@@ -11,7 +11,7 @@ import { loadSensors } from '../../lib/sensors';
 import type { Point } from '../../lib/types';
 import { dangerButton, dangerTextButton, group, placeholder, pressable, row, textButton, wideSecondaryButton } from '../../lib/ui';
 import { showNotice } from '../../lib/toast';
-import { startOfDay, wall, zoned } from '../../lib/zone';
+import { isoDate, startOfDay, zoned } from '../../lib/zone';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Row } from '../ui/List';
 import Message from '../ui/Message';
@@ -23,11 +23,6 @@ interface Item {
 }
 
 const WINDOW_DAYS = 365;
-
-const dateParam = (time: number) => {
-  const { year, month, day } = wall(time);
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-};
 
 const parseDate = (value: string | undefined) => {
   const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -164,7 +159,7 @@ export default function DataPage({ params }: { params: Params }) {
             ) : (
               <Row
                 key={point.time}
-                href={date ? undefined : dataPath(sensorId, metricName, dateParam(point.time))}
+                href={date ? undefined : dataPath(sensorId, metricName, isoDate(point.time))}
                 label={<span className="tabular-nums">{format(point)}</span>}
                 detail={detail(point)}
               />

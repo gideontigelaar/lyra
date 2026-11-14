@@ -142,12 +142,16 @@ function store_telemetry(): never
         $telemetry['reset_reason'] = $data['reset_reason'];
     }
 
+    // When the firmware was built, in Unix seconds, so the website can show it in its time zone. Firmware from before
+    // sends the date and time of the computer that built it, without a zone, which is shown as it is.
     if (array_key_exists('build', $data)) {
-        if (!is_string($data['build']) || !preg_match('/^[\x20-\x7E]{1,40}$/', $data['build'])) {
-            respond(400, ['error' => 'build must be up to 40 printable characters']);
+        $build = $data['build'];
+
+        if (!(is_int($build) && $build > 0) && !(is_string($build) && preg_match('/^[\x20-\x7E]{1,40}$/', $build))) {
+            respond(400, ['error' => 'build must be a Unix time, or up to 40 printable characters']);
         }
 
-        $telemetry['build'] = $data['build'];
+        $telemetry['build'] = $build;
     }
 
     $stmt = $db->prepare('SELECT telemetry FROM devices WHERE device_id = ?');

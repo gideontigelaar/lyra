@@ -46,7 +46,7 @@ const health = (uptime: number, rssi: number, temperature: number) => ({
   temperature,
   pending: 0,
   dropped: 0,
-  build: 'Nov 9 2026 20:14:05',
+  build: Date.UTC(2026, 10, 9, 19, 14, 5) / 1000,
 });
 
 const devices: { id: number; name: string; active: boolean; added: boolean; telemetry?: ReturnType<typeof health> }[] = [
@@ -388,14 +388,24 @@ const deleteReadings: Handler = ({ body }) => {
   return { deleted: count };
 };
 
+// A time in a zone with its offset, like 2026-11-14T01:00:00+01:00, and in UTC with a Z.
+const isoIn = (zone: string, time: number) => {
+  const offset = offsetAt(zone, time) / MINUTE;
+  const local = iso(time + offset * MINUTE).slice(0, -1);
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
+  const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
+  return offset === 0 ? `${local}Z` : `${local}${offset < 0 ? '-' : '+'}${hours}:${minutes}`;
+};
+
 const exportReadings: Handler = ({ query }) => {
   const sensor = findSensor(query.get('sensor'));
+  const zone = query.get('tz') ?? 'UTC';
 
   if (!sensor) {
     throw new ApiError(404, 'sensor not found');
   }
 
-  const rows = sensor.metrics.flatMap((item) => readings(sensor, item, 0, now()).map(({ time, value }) => `${iso(time)},${item.name},${value},${units[item.name]}`));
+  const rows = sensor.metrics.flatMap((item) => readings(sensor, item, 0, now()).map(({ time, value }) => `${isoIn(zone, time)},${item.name},${value},${units[item.name]}`));
   return `time,metric,value,unit\n${rows.join('\n')}\n`;
 };
 

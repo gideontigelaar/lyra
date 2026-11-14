@@ -1,4 +1,4 @@
-import { formatNumber, timeAgo } from '../../lib/format';
+import { formatDateTime, formatNumber, timeAgo } from '../../lib/format';
 import { dbm, duration, kilobytes, restartReason, signal } from '../../lib/telemetry';
 import type { Device } from '../../lib/types';
 import Fold from '../ui/Fold';
@@ -23,7 +23,7 @@ export default function Diagnostics({ device, temperature, now }: Props) {
         ['Largest free block', telemetry.largest_block === undefined ? undefined : kilobytes(telemetry.largest_block)],
         ['Chip temperature', telemetry.temperature === undefined ? undefined : `${formatNumber(temperature.convert(telemetry.temperature), 1)}${temperature.unit}`],
         ['Queued broadcasts', telemetry.pending?.toString()],
-        ['Firmware built', telemetry.build],
+        ['Firmware built', typeof telemetry.build === 'number' ? formatDateTime(telemetry.build * 1000) : telemetry.build],
       ]
     : [];
   // Counts of a recent stretch, so they say how it's doing now instead of adding up for good.

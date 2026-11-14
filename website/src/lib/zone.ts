@@ -41,6 +41,12 @@ export const wall = (time: number | Date, timeZone = zone) => {
   return { year: Number(parts.year), month: Number(parts.month) - 1, day: Number(parts.day), hour: Number(parts.hour), minute: Number(parts.minute), weekday: WEEKDAYS.indexOf(parts.weekday) };
 };
 
+/** A moment's date in the chosen zone, like 2026-11-14. */
+export const isoDate = (time: number | Date) => {
+  const { year, month, day } = wall(time);
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
 export const offsetAt = (time: number, timeZone = zone) => {
   const { year, month, day, hour, minute } = wall(time, timeZone);
   return Date.UTC(year, month, day, hour, minute) - Math.floor(time / MINUTE) * MINUTE;
