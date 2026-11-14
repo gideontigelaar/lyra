@@ -22,7 +22,8 @@ function Form({ decoders, devices, onClose }: Omit<Props, 'open'>) {
   const id = useId();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [decoder, setDecoder] = useState(decoders[0]?.name ?? '');
+  // With more than one type, nothing is picked yet, so a sensor isn't added as the wrong one by accident.
+  const [decoder, setDecoder] = useState(decoders.length === 1 ? decoders[0].name : '');
   const [device, setDevice] = useState(devices.find((item) => item.active)?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +73,12 @@ function Form({ decoders, devices, onClose }: Omit<Props, 'open'>) {
           <label htmlFor={`${id}-type`} className={label}>
             Type
           </label>
-          <select id={`${id}-type`} className={input} value={decoder} onChange={(event) => setDecoder(event.target.value)}>
+          <select id={`${id}-type`} className={input} value={decoder} required onChange={(event) => setDecoder(event.target.value)}>
+            {decoders.length !== 1 && (
+              <option value="" disabled>
+                Choose
+              </option>
+            )}
             {decoders.map((item) => (
               <option key={item.name} value={item.name}>
                 {item.label}

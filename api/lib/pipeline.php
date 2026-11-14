@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-const DECODERS = ['bthome'];
-const SINKS = ['lyra'];
 // How often a source relays each kind of broadcast from a sensor. Some sensors spread their values over broadcasts of their
 // own, like pvvx sends temperature and humidity in one and the battery in another, so each arrives in time.
 const RELAY_SECONDS = 60;
@@ -13,6 +11,14 @@ const IDLE_RELAY_SECONDS = 900;
 const COUNT_DAYS = 7;
 const MAC_PATTERN = '/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/';
 
+// Each plugin is a file in its folder, named after it, so adding one is adding its file.
+function plugin_names(string $kind): array
+{
+    static $names = [];
+
+    return $names[$kind] ??= array_map(fn(string $path) => basename($path, '.php'), glob(dirname(__DIR__) . "/plugins/$kind/*.php") ?: []);
+}
+
 function plugin(string $kind, string $name): array
 {
     static $loaded = [];
@@ -20,9 +26,12 @@ function plugin(string $kind, string $name): array
     return $loaded["$kind/$name"] ??= require dirname(__DIR__) . "/plugins/$kind/$name.php";
 }
 
-function plugin_list(string $kind, array $names): array
+function plugin_list(string $kind): array
 {
-    return array_map(fn(string $name) => ['name' => $name, 'label' => plugin($kind, $name)['label']], $names);
+    $list = array_map(fn(string $name) => ['name' => $name, 'label' => plugin($kind, $name)['label']], plugin_names($kind));
+    usort($list, fn(array $a, array $b) => strcasecmp($a['label'], $b['label']));
+
+    return $list;
 }
 
 function parse_advert(string $payload): array
@@ -67,7 +76,7 @@ function sensor_metric_rows(PDO $db, int $sensor_id): array
 // there were any. Only call it for values that are missing: metric_id is small, and an insert that's ignored can still use up an id.
 function add_metrics(PDO $db, string $decoder, array $names): bool
 {
-    $declared = in_array($decoder, DECODERS, true) ? plugin('decoders', $decoder)['metrics'] ?? [] : [];
+    $declared = in_array($decoder, plugin_names('decoders'), true) ? plugin('decoders', $decoder)['metrics'] ?? [] : [];
     $new = array_intersect_key($declared, array_flip($names));
     $insert = $db->prepare('INSERT IGNORE INTO metrics (name, unit, default_interval) VALUES (?, ?, ?)');
 
@@ -80,7 +89,7 @@ function add_metrics(PDO $db, string $decoder, array $names): bool
 
 function ingest_advert(PDO $db, array $sensor, string $payload, int $time): int
 {
-    if (!in_array($sensor['decoder'], DECODERS, true)) {
+    if (!in_array($sensor['decoder'], plugin_names('decoders'), true)) {
         return 0;
     }
 
@@ -114,7 +123,7 @@ function ingest_advert(PDO $db, array $sensor, string $payload, int $time): int
     $stored = 0;
 
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $sink) {
-        if (in_array($sink, SINKS, true) && $metrics !== []) {
+        if (in_array($sink, plugin_names('sinks'), true) && $metrics !== []) {
             $stored += plugin('sinks', $sink)['write']($db, $sensor['sensor_id'], $metrics, $time);
         }
     }

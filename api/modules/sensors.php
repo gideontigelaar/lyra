@@ -167,7 +167,7 @@ function create_sensor(): never
         respond(400, ['error' => 'address must be a MAC address like A4:C1:38:00:00:00']);
     }
 
-    if (!in_array($decoder, DECODERS, true)) {
+    if (!in_array($decoder, plugin_names('decoders'), true)) {
         respond(400, ['error' => 'unknown decoder']);
     }
 
@@ -228,8 +228,8 @@ function update_sensor(string $id): never
     if (array_key_exists('sinks', $data)) {
         $sinks = $data['sinks'];
 
-        if (!is_array($sinks) || !array_is_list($sinks) || array_diff($sinks, SINKS) !== [] || count(array_unique($sinks)) !== count($sinks)) {
-            respond(400, ['error' => 'sinks must be a list of: ' . implode(', ', SINKS)]);
+        if (!is_array($sinks) || !array_is_list($sinks) || array_diff($sinks, plugin_names('sinks')) !== [] || count(array_unique($sinks)) !== count($sinks)) {
+            respond(400, ['error' => 'sinks must be a list of: ' . implode(', ', plugin_names('sinks'))]);
         }
 
         $db->prepare('DELETE FROM sensor_sinks WHERE sensor_id = ?')->execute([$sensor['sensor_id']]);
@@ -258,13 +258,13 @@ function delete_sensor(string $id): never
 function list_decoders(): never
 {
     require_session(get_db());
-    respond(200, ['decoders' => plugin_list('decoders', DECODERS)]);
+    respond(200, ['decoders' => plugin_list('decoders')]);
 }
 
 function list_sinks(): never
 {
     require_session(get_db());
-    respond(200, ['sinks' => plugin_list('sinks', SINKS)]);
+    respond(200, ['sinks' => plugin_list('sinks')]);
 }
 
 return [
