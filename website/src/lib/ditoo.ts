@@ -1,9 +1,13 @@
-import { DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
+import { type DeviceDateTime, DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
 import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
 import { failure } from './load';
+import { loadSettings } from './settings';
 import { showError } from './toast';
+import { type WeatherLocation, currentWeather } from './weather';
+import { wall } from './zone';
 
 const RECONNECT_SECONDS = [1, 2, 4, 8];
+const WEATHER_MS = 15 * 60000;
 
 const SCREENS: Record<number, Screen> = {
   [DisplayMode.Clock]: 'clock',
@@ -18,6 +22,7 @@ let client: DitooClient | null = null;
 let leaving = false;
 // Counts the times it connects or drops, so an older try to reconnect stops.
 let attempt = 0;
+let weatherTimer = 0;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -76,6 +81,47 @@ export const latest = <T>(send: (client: DitooClient, value: T) => Promise<void>
   };
 };
 
+// The time in the account's time zone, as the Ditoo Pro has none.
+const deviceTime = (): DeviceDateTime => {
+  const now = new Date();
+  const { year, month, day, hour, minute } = wall(now);
+  return { year, month: month + 1, day, hour, minute, second: now.getSeconds() };
+};
+
+export const sendTime = () =>
+  onDitoo(async (connected) => {
+    await connected.setDateTime(deviceTime());
+    return true;
+  });
+
+export const sendWeather = async (location: WeatherLocation) => {
+  try {
+    const weather = await currentWeather(location);
+    await ditooClient()?.setWeather(weather.celsius, weather.icon);
+    updateDitoo({ weather: { ...weather, location: location.name } });
+    return true;
+  } catch (e) {
+    showError(`Couldn't update the weather: ${failure(e)}`);
+    return false;
+  }
+};
+
+// What the account's settings say to send when it connects.
+const sync = async () => {
+  const settings = await loadSettings().catch((e) => {
+    showError(`Couldn't load your settings: ${failure(e)}`);
+    return null;
+  });
+
+  if (settings?.ditoo_clock) {
+    await sendTime();
+  }
+
+  if (settings?.ditoo_weather && settings.weather_location) {
+    await sendWeather(settings.weather_location);
+  }
+};
+
 export const refreshDitoo = async () => {
   const connected = ditooClient();
 
@@ -109,10 +155,21 @@ export const refreshDitoo = async () => {
 const opened = async () => {
   updateDitoo({ status: 'connected', connectedAt: Date.now() });
   await refreshDitoo();
+  await sync();
+  clearInterval(weatherTimer);
+  weatherTimer = window.setInterval(async () => {
+    const settings = await loadSettings().catch(() => null);
+
+    if (settings?.ditoo_weather && settings.weather_location) {
+      sendWeather(settings.weather_location);
+    }
+  }, WEATHER_MS);
 };
 
 // The same device connects again without the chooser, until the page reloads.
 const dropped = async (lost: DitooClient) => {
+  clearInterval(weatherTimer);
+
   // While connecting, connectDitoo tries again itself.
   if (lost !== client || ditooState().status === 'connecting') {
     return;
@@ -211,6 +268,7 @@ export const connectDitoo = async () => {
 export const disconnectDitoo = async () => {
   leaving = true;
   attempt++;
+  clearInterval(weatherTimer);
   await client?.disconnect();
   updateDitoo({ ...emptyDitoo, name: ditooState().name });
 };

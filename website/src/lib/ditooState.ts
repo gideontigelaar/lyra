@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { CurrentWeather } from './weather';
 
 // The Ditoo Pro stays connected while you move between tabs, as the page doesn't reload, so this lives outside the pages.
 
@@ -16,9 +17,10 @@ export interface DitooState {
   brightness: number | null;
   volume: number | null;
   playing: boolean | null;
+  weather: (CurrentWeather & { location: string }) | null;
 }
 
-export const emptyDitoo: DitooState = { status: 'disconnected', name: null, connectedAt: null, firmware: null, screen: null, slot: null, brightness: null, volume: null, playing: null };
+export const emptyDitoo: DitooState = { status: 'disconnected', name: null, connectedAt: null, firmware: null, screen: null, slot: null, brightness: null, volume: null, playing: null, weather: null };
 
 let state = emptyDitoo;
 const listeners = new Set<() => void>();

@@ -7,8 +7,12 @@ import PageHeader from '../ui/PageHeader';
 import Warning from '../ui/Warning';
 import ConnectCard from './ConnectCard';
 import ScreenTab from './ScreenTab';
+import SettingsTab from './SettingsTab';
 
-const SECTIONS = [{ id: 'screen', label: 'Screen', href: '/ditoo/', View: ScreenTab }];
+const SECTIONS = [
+  { id: 'screen', label: 'Screen', href: '/ditoo/', View: ScreenTab },
+  { id: 'settings', label: 'Settings', href: '/ditoo/settings/', View: SettingsTab },
+];
 
 // Switching sections replaces the address, so Back leaves the tab instead of going through them.
 const open = (event: MouseEvent<HTMLAnchorElement>, href: string) => {

@@ -34,7 +34,7 @@ export default defineConfig({
   },
   security: {
     csp: {
-      directives: ["default-src 'self'", "img-src 'self' data:", "connect-src 'self' https://api.gideontigelaar.com"],
+      directives: ["default-src 'self'", "img-src 'self' data:", "connect-src 'self' https://api.gideontigelaar.com https://api.open-meteo.com https://geocoding-api.open-meteo.com"],
       scriptDirective: {
         hashes: [themeScript, signInScript].map(hash),
       },

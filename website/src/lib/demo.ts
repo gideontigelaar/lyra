@@ -118,7 +118,13 @@ let dashboard: unknown = [
   { type: 'source', size: 'large', sensor: null, metric: null, source: 1 },
   { type: 'combined', size: 'large', sensor: null, metric: 'humidity', sensors: [2, 3], graph: true },
 ];
-let settings = { temperature_unit: 'celsius', time_zone: null };
+let settings = {
+  temperature_unit: 'celsius',
+  time_zone: null,
+  ditoo_clock: true,
+  ditoo_weather: true,
+  weather_location: { name: 'Amsterdam', region: 'North Holland, Netherlands', latitude: 52.374, longitude: 4.89 },
+};
 let passkeys = [
   { id: 1, name: 'iCloud Keychain', created_at: iso(now() - 40 * DAY), last_used_at: iso(now() - 2 * HOUR), current: true },
   { id: 2, name: 'Google Password Manager', created_at: iso(now() - 12 * DAY), last_used_at: iso(now() - 3 * DAY), current: false },

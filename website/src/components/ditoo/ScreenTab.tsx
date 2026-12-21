@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { rgbOf } from '../../lib/colors';
 import { ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
+import { useLoad } from '../../lib/load';
+import { loadSettings } from '../../lib/settings';
 import { card, inlineSelect, pressable, rowButton } from '../../lib/ui';
 import { Chip } from '../MetricChip';
 import { Row, Section } from '../ui/List';
@@ -92,6 +94,7 @@ function ShowButton({ shown, onClick }: { shown: boolean; onClick: () => void })
 export default function ScreenTab() {
   const ditoo = useDitoo();
   const [look, setLook] = useState(storedLook);
+  const settings = useLoad(loadSettings);
   const off = ditoo.screen === 'off';
 
   // The music can also start or stop on the phone.
@@ -175,7 +178,24 @@ export default function ScreenTab() {
       {ditoo.screen && NOTES[ditoo.screen] && <p className="mt-2 px-4 text-footnote text-muted">{NOTES[ditoo.screen]}</p>}
 
       {ditoo.screen === 'clock' && (
-        <Section title="Clock" footer="The clock takes turns showing the time and what's turned on here.">
+        <Section
+          title="Clock"
+          footer={
+            <>
+              The clock takes turns showing the time and what's turned on here.
+              {settings.data && !settings.data.weather_location && (
+                <>
+                  {' '}
+                  Choose a location in{' '}
+                  <a href="/ditoo/settings/" className="text-accent">
+                    Settings
+                  </a>{' '}
+                  for the weather and temperature.
+                </>
+              )}
+            </>
+          }
+        >
           <Row label="Style" trailing={<Stepper label="Style" value={look.clockStyle} count={MAX_CLOCK_STYLE + 1} onChange={(clockStyle) => change({ clockStyle })} />} />
           <ColorRow label="Colour" value={look.clockColor} onChange={(clockColor) => change({ clockColor })} />
           <Row label="Weather" trailing={<Switch label="Weather" checked={look.weather} onChange={(on) => change({ weather: on })} />} />
