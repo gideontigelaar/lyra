@@ -1,9 +1,10 @@
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BroomIcon, CopyIcon, FlipHorizontalIcon, GhostIcon, PencilSimpleIcon, PlayIcon, ScreencastIcon, StopIcon, TrashIcon } from '@phosphor-icons/react';
-import { type UploadProgress, encodeImageAnimation } from 'ditoo-pro-controller';
+import { type UploadProgress, encodeImageAnimation, renderText } from 'ditoo-pro-controller';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { rgbOf } from '../../lib/colors';
 import { clearSlot, ditooClient, ditooFailure, latest } from '../../lib/ditoo';
 import { updateDitoo } from '../../lib/ditooState';
-import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
+import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, fromRgb, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
 import { fill } from '../../lib/paint';
 import { readPicture } from '../../lib/pictures';
@@ -18,6 +19,8 @@ import ColorPicker from './ColorPicker';
 import DrawingGrid from './DrawingGrid';
 import ExportDialog from './ExportDialog';
 import FrameStrip from './FrameStrip';
+import NewMenu from './NewMenu';
+import PixelTextDialog from './PixelTextDialog';
 import SendButton from './SendButton';
 import SlotDialog from './SlotDialog';
 import ToolPicker, { TOOLS, type Tool } from './ToolPicker';
@@ -48,6 +51,9 @@ const topButton = `${iconButton} max-[24rem]:p-1.5`;
 
 const FRAME_TIMES = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
 
+// Time for each pixel that text scrolls.
+const TEXT_PIXEL_MS = 100;
+
 const FULL = `A drawing has up to ${MAX_FRAMES} frames`;
 
 const newDraft = (): Draft => ({ id: null, name: 'Untitled', frames: [blankFrame()], frameMs: 200, changed: false });
@@ -75,7 +81,7 @@ export default function DrawTab() {
   const [history, setHistory] = useState<History>(kept?.history ?? { past: [], future: [] });
   const [playing, setPlaying] = useState<number | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
-  const [dialog, setDialog] = useState<'name' | 'rename' | 'slot' | 'export' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
+  const [dialog, setDialog] = useState<'name' | 'rename' | 'text' | 'slot' | 'export' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -314,6 +320,17 @@ export default function DrawTab() {
     setImporting(false);
   };
 
+  // Short text is one frame, longer text scrolls.
+  const createText = (text: string, textColor: number) => {
+    const letters = renderText(text, { color: rgbOf(textColor), timeMs: TEXT_PIXEL_MS, maxFrames: MAX_FRAMES });
+    const scrolls = letters.length > 1;
+    const frameMs = scrolls ? letters[0].timeMs! : newDraft().frameMs;
+    // The loop starts with the text in view, so its thumbnail isn't empty.
+    const start = scrolls ? Math.round((16 * TEXT_PIXEL_MS) / frameMs) : 0;
+    setDialog(null);
+    leave(() => open({ id: null, name: text, frames: [...letters.slice(start), ...letters.slice(0, start)].map((item) => fromRgb(item.pixels as Uint8Array)), frameMs, changed: true }));
+  };
+
   // Shows the drawing, or keeps it in a Custom slot. Progress goes in the button that started it, so nothing moves.
   const send = async (toSlot: number | null, show = true) => {
     const client = ditooClient();
@@ -479,7 +496,7 @@ export default function DrawTab() {
             disabled={!animated || upload !== null}
             onChange={(event) => setDraft({ ...draft, frameMs: Number(event.target.value), changed: true })}
           >
-            {/* An imported GIF can have another one. */}
+            {/* Text or an imported GIF can have another one. */}
             {[...new Set([...FRAME_TIMES, draft.frameMs])]
               .sort((a, b) => a - b)
               .map((ms) => (
@@ -550,9 +567,7 @@ export default function DrawTab() {
         <button type="button" title="Import an image or GIF" className={rowButton} disabled={importing || upload !== null} onClick={() => file.current?.click()}>
           {importing ? 'Importing…' : 'Import'}
         </button>
-        <button type="button" title="New drawing" className={rowButton} disabled={upload !== null} onClick={() => leave(() => open(newDraft()))}>
-          New
-        </button>
+        <NewMenu disabled={upload !== null} onBlank={() => leave(() => open(newDraft()))} onText={() => setDialog('text')} />
       </div>
       {drawings.data && (
         <DrawingGrid
@@ -579,6 +594,7 @@ export default function DrawTab() {
         }}
       />
 
+      <PixelTextDialog open={dialog === 'text'} colors={PALETTE} color={color} onCreate={createText} onClose={() => setDialog(null)} />
       <SlotDialog
         open={dialog === 'slot'}
         name={draft.name}
