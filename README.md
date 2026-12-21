@@ -1,5 +1,5 @@
 # Lyra
-Keeps track of the Bluetooth sensors around the house. ESP32-C6 boards pick up the sensors and pass their readings to an API, and a website shows them.
+Keeps track of the Bluetooth sensors around the house. ESP32-C6 boards pick up the sensors and pass their readings to an API, and a website shows them. The website also controls a Divoom Ditoo Pro over Bluetooth.
 
 - [`api/`](api/README.md): stores the readings
 - [`website/`](website/README.md): shows them
