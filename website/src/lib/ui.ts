@@ -44,7 +44,9 @@ export const sectionTitle = 'text-xs font-semibold tracking-wider text-muted upp
 
 export const appear = 'transition duration-300 ease-out starting:translate-y-1 starting:opacity-0';
 
-export const inlineSelect = 'max-w-40 truncate rounded-lg bg-transparent py-1 text-right text-body text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent';
+// As wide as its value where browsers can do that. Elsewhere the value is aligned to the end of the row, which Windows also does to the whole list.
+export const inlineSelect =
+  'max-w-40 truncate rounded-lg bg-transparent py-1 text-right text-body text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent supports-[field-sizing:content]:field-sizing-content supports-[field-sizing:content]:text-left';
 
 export const label = 'mb-1.5 block text-sm font-semibold text-muted';
 
