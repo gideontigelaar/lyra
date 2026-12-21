@@ -9,10 +9,12 @@ import ConnectCard from './ConnectCard';
 import DrawTab from './DrawTab';
 import ScreenTab from './ScreenTab';
 import SettingsTab from './SettingsTab';
+import TextTab from './TextTab';
 
 const SECTIONS = [
   { id: 'screen', label: 'Screen', href: '/ditoo/', View: ScreenTab },
   { id: 'draw', label: 'Draw', href: '/ditoo/draw/', View: DrawTab },
+  { id: 'text', label: 'Text', href: '/ditoo/text/', View: TextTab },
   { id: 'settings', label: 'Settings', href: '/ditoo/settings/', View: SettingsTab },
 ];
 
