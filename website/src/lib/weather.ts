@@ -1,4 +1,5 @@
 import { Weather } from 'ditoo-pro-controller';
+import { isDemoDitoo } from './session';
 
 // Open-Meteo needs no key. Both of its hosts are in the CSP's connect-src.
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -69,11 +70,19 @@ const getJson = async (url: string) => {
 };
 
 export const currentWeather = async ({ latitude, longitude }: WeatherLocation): Promise<CurrentWeather> => {
+  if (isDemoDitoo()) {
+    return (await import('./demoDitoo')).demoWeather;
+  }
+
   const data = await getJson(`${FORECAST_URL}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code`);
   return { celsius: data.current.temperature_2m, icon: iconOf(data.current.weather_code) };
 };
 
 export const searchLocations = async (query: string): Promise<WeatherLocation[]> => {
+  if (isDemoDitoo()) {
+    return (await import('./demoDitoo')).demoLocations(query);
+  }
+
   const data = await getJson(`${SEARCH_URL}?name=${encodeURIComponent(query)}&count=6&language=en&format=json`);
   return (data.results ?? []).map((place: Record<string, any>) => ({
     name: place.name,

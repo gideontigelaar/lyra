@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isDemo } from './session';
 import type { CurrentWeather } from './weather';
 
 // The Ditoo Pro stays connected while you move between tabs, as the page doesn't reload, so this lives outside the pages.
@@ -39,5 +40,5 @@ const subscribe = (listener: () => void) => {
 
 export const useDitoo = () => useSyncExternalStore(subscribe, ditooState);
 
-// Only Chromium browsers on a computer or Android have Web Bluetooth.
-export const ditooSupported = () => 'bluetooth' in navigator;
+// Only Chromium browsers on a computer or Android have Web Bluetooth. The demo doesn't need it.
+export const ditooSupported = () => 'bluetooth' in navigator || isDemo();

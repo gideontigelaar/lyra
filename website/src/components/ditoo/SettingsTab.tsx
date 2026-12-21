@@ -1,6 +1,6 @@
-import { type DitooClient, StartupChannel } from 'ditoo-pro-controller';
+import { StartupChannel } from 'ditoo-pro-controller';
 import { useEffect, useState } from 'react';
-import { ditooClient, latest, onDitoo, refreshDitoo, sendTime, sendWeather } from '../../lib/ditoo';
+import { type Ditoo, ditooClient, latest, onDitoo, refreshDitoo, sendTime, sendWeather } from '../../lib/ditoo';
 import { type Screen, useDitoo } from '../../lib/ditooState';
 import { formatDate, formatNumber } from '../../lib/format';
 import { failure, useLoad } from '../../lib/load';
@@ -56,7 +56,7 @@ interface Device {
 
 const sendSounds = latest<number>((client, value) => client.setNotificationSound(value));
 
-const readDevice = async (client: DitooClient): Promise<Device> => {
+const readDevice = async (client: Ditoo): Promise<Device> => {
   const read = <T,>(command: () => Promise<T>) => command().catch(() => null);
 
   return {
@@ -115,7 +115,7 @@ export default function SettingsTab() {
     }
   };
 
-  const change = async (next: Partial<Device>, command: (client: DitooClient) => Promise<void>) => {
+  const change = async (next: Partial<Device>, command: (client: Ditoo) => Promise<void>) => {
     setDevice((current) => current && { ...current, ...next });
     const changed = await onDitoo((client) => command(client).then(() => true));
     const client = ditooClient();

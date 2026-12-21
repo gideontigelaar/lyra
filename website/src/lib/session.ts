@@ -23,6 +23,9 @@ export const isDemo = () => {
   }
 };
 
+// The dev server controls a real Ditoo Pro where the browser can. The demo has a pretend one, which works in every browser.
+export const isDemoDitoo = () => isDemo() && !(import.meta.env.DEV && 'bluetooth' in navigator);
+
 export const startDemo = () => {
   try {
     sessionStorage.setItem(DEMO, '1');

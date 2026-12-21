@@ -1,10 +1,57 @@
 import { type DeviceDateTime, DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
 import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
 import { failure } from './load';
+import { isDemoDitoo } from './session';
 import { loadSettings } from './settings';
 import { showError } from './toast';
 import { type WeatherLocation, currentWeather } from './weather';
 import { wall } from './zone';
+
+// What Lyra uses of the library's client. The demo has a pretend one with the same methods.
+export type Ditoo = Pick<
+  DitooClient,
+  | 'connect'
+  | 'connected'
+  | 'disconnect'
+  | 'onDisconnect'
+  | 'getState'
+  | 'getFirmware'
+  | 'showClock'
+  | 'showLight'
+  | 'showCloud'
+  | 'showVisualizer'
+  | 'showCustom'
+  | 'showLyrics'
+  | 'screenOff'
+  | 'setBrightness'
+  | 'getVolume'
+  | 'setVolume'
+  | 'getPlayStatus'
+  | 'setPlayStatus'
+  | 'previousTrack'
+  | 'nextTrack'
+  | 'setDateTime'
+  | 'setWeather'
+  | 'getHour24'
+  | 'setHour24'
+  | 'getTemperatureUnit'
+  | 'setTemperatureUnit'
+  | 'getStartupChannel'
+  | 'setStartupChannel'
+  | 'getAutoPowerOff'
+  | 'setAutoPowerOff'
+  | 'getNotificationSound'
+  | 'setNotificationSound'
+  | 'getRememberVolume'
+  | 'setRememberVolume'
+  | 'sendStill'
+  | 'sendFrames'
+  | 'sendText'
+  | 'showMarquee'
+  | 'saveSlot'
+  | 'showSlot'
+  | 'clearSlot'
+>;
 
 const RECONNECT_SECONDS = [1, 2, 4, 8];
 const WEATHER_MS = 15 * 60000;
@@ -17,7 +64,7 @@ const SCREENS: Record<number, Screen> = {
   [DisplayMode.Custom]: 'custom',
 };
 
-let client: DitooClient | null = null;
+let client: Ditoo | null = null;
 // Set while we close the link ourselves, so it isn't taken for a drop.
 let leaving = false;
 // Counts the times it connects or drops, so an older try to reconnect stops.
@@ -35,7 +82,7 @@ export const ditooFailure = (e: unknown) => {
 };
 
 // Runs a command, if the Ditoo Pro is connected. A failure shows as an alert, and what changed already goes back to what the Ditoo Pro says.
-export const onDitoo = async <T>(command: (client: DitooClient) => Promise<T>): Promise<T | undefined> => {
+export const onDitoo = async <T>(command: (client: Ditoo) => Promise<T>): Promise<T | undefined> => {
   const connected = ditooClient();
 
   if (!connected) {
@@ -65,7 +112,7 @@ export const clearSlot = (slot: number) =>
   });
 
 // For values that change fast, like a slider's: while one is on its way only the newest waits, so the Ditoo Pro never falls behind.
-export const latest = <T>(send: (client: DitooClient, value: T) => Promise<void>) => {
+export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
   let next: { value: T } | null = null;
   let busy = false;
 
@@ -174,7 +221,7 @@ const opened = async () => {
 };
 
 // The same device connects again without the chooser, until the page reloads.
-const dropped = async (lost: DitooClient) => {
+const dropped = async (lost: Ditoo) => {
   clearInterval(weatherTimer);
 
   // While connecting, connectDitoo tries again itself.
@@ -218,7 +265,12 @@ const dropped = async (lost: DitooClient) => {
 };
 
 // Null when the chooser was closed without picking one, which is no error.
-const pickDitoo = async (): Promise<{ picked: DitooClient; name: string } | null> => {
+const pickDitoo = async (): Promise<{ picked: Ditoo; name: string } | null> => {
+  if (isDemoDitoo()) {
+    const { createDemoDitoo } = await import('./demoDitoo');
+    return { picked: createDemoDitoo(), name: 'DitooPro-Light' };
+  }
+
   try {
     const device = await requestDitooDevice();
     return { picked: new DitooClient(new WebBluetoothTransport(device)), name: device.name ?? 'Ditoo Pro' };
@@ -279,3 +331,8 @@ export const disconnectDitoo = async () => {
   await client?.disconnect();
   updateDitoo({ ...emptyDitoo, name: ditooState().name });
 };
+
+// The demo starts connected, so there's something to see.
+if (isDemoDitoo()) {
+  connectDitoo();
+}
