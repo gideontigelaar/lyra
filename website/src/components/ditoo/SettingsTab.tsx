@@ -27,7 +27,8 @@ const STARTUP: [number, string][] = [
   [StartupChannel.Custom1, 'Custom slot 1'],
   [StartupChannel.Custom2, 'Custom slot 2'],
   [StartupChannel.Custom3, 'Custom slot 3'],
-  [StartupChannel.Marquee, 'Marquee'],
+  // What Divoom's app calls it.
+  [StartupChannel.Marquee, 'Atmosphere'],
 ];
 
 const POWER_OFF: [number, string][] = [
@@ -42,7 +43,7 @@ const POWER_OFF: [number, string][] = [
 // Another time, set in Divoom's app, stays in the list too.
 const powerOff = (minutes: number): [number, string][] => (POWER_OFF.some(([value]) => value === minutes) ? POWER_OFF : [...POWER_OFF, [minutes, `After ${minutes} minutes`]]);
 
-const SCREEN_NAMES: Record<Screen, string> = { clock: 'Clock', light: 'Light', cloud: 'Cloud', visualizer: 'Visualizer', custom: 'Custom', lyrics: 'Song title', off: 'Off' };
+const SCREEN_NAMES: Record<Screen, string> = { clock: 'Clock', light: 'Light', cloud: 'Cloud', visualizer: 'Visualizer', custom: 'Custom', marquee: 'Text', lyrics: 'Song Title', off: 'Off' };
 
 // What the Ditoo Pro keeps itself. Each is read on its own, so one that doesn't answer only leaves its own row without a control.
 interface Device {
@@ -142,7 +143,7 @@ export default function SettingsTab() {
   const facts: [string, string | null][] = [
     ['Name', ditoo.name],
     ['Firmware', ditoo.firmware === null ? null : String(ditoo.firmware)],
-    ['Screen', ditoo.screen ? SCREEN_NAMES[ditoo.screen] : 'Picture or text'],
+    ['Screen', ditoo.screen ? SCREEN_NAMES[ditoo.screen] : 'Picture'],
     ['Connected', ditoo.connectedAt === null ? null : `Since ${formatDate(ditoo.connectedAt, 'time')}`],
   ];
 

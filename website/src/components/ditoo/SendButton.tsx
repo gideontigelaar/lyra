@@ -8,8 +8,6 @@ interface Props {
   // How far it is from 0 to 1, or null when nothing is on its way.
   sent: number | null;
   disabled?: boolean;
-  // In a form, so Enter presses it too.
-  submit?: boolean;
   // Says it's sent when this gives true.
   onSend: () => unknown;
   onCancel?: () => void;
@@ -18,7 +16,7 @@ interface Props {
 const SHOWN_MS = 2000;
 
 // Shows how far it is and that it's done in the button itself, so nothing on the page moves. One frame doesn't need a count.
-export default function SendButton({ label, frames, sent, disabled, submit = false, onSend, onCancel }: Props) {
+export default function SendButton({ label, frames, sent, disabled, onSend, onCancel }: Props) {
   const [done, setDone] = useState(false);
   const timer = useRef(0);
   const text = sent !== null ? (frames > 1 ? `Frame ${Math.min(frames, Math.floor(sent * frames) + 1)} of ${frames}` : 'Sending…') : done ? 'Sent' : label;
@@ -38,7 +36,7 @@ export default function SendButton({ label, frames, sent, disabled, submit = fal
   return (
     <div className="flex min-w-0 flex-1 gap-2">
       <button
-        type={submit ? 'submit' : 'button'}
+        type="button"
         className={`${widePrimaryButton} relative min-w-0 overflow-hidden whitespace-nowrap tabular-nums ${sent === null ? '' : 'pointer-events-none'}`}
         disabled={disabled}
         aria-busy={sent !== null}

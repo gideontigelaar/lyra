@@ -46,7 +46,6 @@ export type Ditoo = Pick<
   | 'setRememberVolume'
   | 'sendStill'
   | 'sendFrames'
-  | 'sendText'
   | 'showMarquee'
   | 'saveSlot'
   | 'showSlot'
@@ -189,8 +188,8 @@ export const refreshDitoo = async () => {
 
   let { screen } = ditooState();
 
-  // It says Light when it's off, and nothing we know for the song title, so those two stay until it shows something else.
-  if (deviceState && !(screen === 'off' && deviceState.mode === DisplayMode.Light) && !(screen === 'lyrics' && !SCREENS[deviceState.mode])) {
+  // It says Light when it's off, and nothing we know for text, so those stay until it shows something else.
+  if (deviceState && !(screen === 'off' && deviceState.mode === DisplayMode.Light) && !((screen === 'marquee' || screen === 'lyrics') && !SCREENS[deviceState.mode])) {
     screen = SCREENS[deviceState.mode] ?? null;
   }
 

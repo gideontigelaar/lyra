@@ -1,4 +1,4 @@
-import { DisplayMode, StartupChannel, type UploadOptions, encodeImageAnimation, renderText } from 'ditoo-pro-controller';
+import { DisplayMode, StartupChannel, type UploadOptions, encodeImageAnimation } from 'ditoo-pro-controller';
 import type { Ditoo } from './ditoo';
 import type { TemperatureUnit } from './units';
 import type { CurrentWeather, WeatherLocation } from './weather';
@@ -8,7 +8,7 @@ import type { CurrentWeather, WeatherLocation } from './weather';
 const PACKET_BYTES = 256;
 const PACKET_MS = 60;
 
-// Pictures, text and the song title aren't one of its screens.
+// Pictures and text aren't one of its screens.
 const NO_SCREEN = -1;
 
 const upload = async (bytes: number, { signal, onProgress }: UploadOptions = {}) => {
@@ -90,10 +90,6 @@ export const createDemoDitoo = (): Ditoo => {
     sendStill: () => keep({ mode: NO_SCREEN }),
     sendFrames: async (frames, options) => {
       await upload(encodeImageAnimation(frames).length, options);
-      kept.mode = NO_SCREEN;
-    },
-    sendText: async (text, options) => {
-      await upload(encodeImageAnimation(renderText(text, options)).length, options);
       kept.mode = NO_SCREEN;
     },
     showMarquee: () => keep({ mode: NO_SCREEN }),

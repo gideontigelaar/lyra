@@ -1,6 +1,6 @@
-import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicNotesIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, WaveformIcon } from '@phosphor-icons/react';
-import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
-import { useEffect, useState } from 'react';
+import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicNotesIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, TextTIcon, WaveformIcon } from '@phosphor-icons/react';
+import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_MARQUEE_LENGTH, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
+import { type ReactNode, useEffect, useState } from 'react';
 import { rgbOf } from '../../lib/colors';
 import { clearSlot, ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
@@ -8,17 +8,18 @@ import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
 import { loadSettings } from '../../lib/settings';
 import { showError, showNotice } from '../../lib/toast';
-import { card, inlineSelect, pressable, rowButton, rowDangerButton } from '../../lib/ui';
+import { card, inlineSelect, input, pressable, rowButton, rowDangerButton } from '../../lib/ui';
 import { Chip } from '../MetricChip';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Row, Section } from '../ui/List';
 import Message from '../ui/Message';
 import Slider from '../ui/Slider';
 import Switch from '../ui/Switch';
+import Warning from '../ui/Warning';
 import { ColorRow } from './ColorPicker';
 import Stepper from './Stepper';
 
-// In the order the Ditoo Pro numbers its screens, then the song title, which isn't one of its own.
+// In the order the Ditoo Pro numbers its screens, then text, which isn't one of its own.
 const TILES: { id: Screen; label: string; Icon: Icon }[] = [
   { id: 'clock', label: 'Clock', Icon: ClockIcon },
   { id: 'light', label: 'Light', Icon: LightbulbIcon },
@@ -26,16 +27,20 @@ const TILES: { id: Screen; label: string; Icon: Icon }[] = [
   { id: 'visualizer', label: 'Visualizer', Icon: WaveformIcon },
   { id: 'custom', label: 'Custom', Icon: ImageSquareIcon },
   { id: 'lyrics', label: 'Song Title', Icon: MusicNotesIcon },
+  { id: 'marquee', label: 'Text', Icon: TextTIcon },
 ];
 
-const NOTES: Partial<Record<Screen, string>> = {
+const NOTES: Partial<Record<Screen, ReactNode>> = {
   cloud: 'Shows the gallery designs that are already on the Ditoo Pro.',
   lyrics: 'Shows the title of the song playing over Bluetooth.',
+  marquee: <Warning>Shows until you switch screens.</Warning>,
 };
 
 const EFFECTS = Object.keys(LightEffect) as (keyof typeof LightEffect)[];
 
 const PLAY_POLL_MS = 10000;
+// The text starts over each time it's sent, so it waits until you pause typing.
+const TYPING_MS = 600;
 
 // What it showed before it was turned off, to go back to.
 let before: Screen = 'clock';
@@ -50,10 +55,25 @@ interface Look {
   lightColor: number;
   effect: number;
   visualizer: number;
+  marquee: string;
+  marqueeColor: number;
+  marqueeSpeed: number;
 }
 
 const LOOK = 'ditoo-look';
-const DEFAULT_LOOK: Look = { clockStyle: 0, clockColor: 0xffffff, weather: true, temperature: true, date: false, lightColor: 0xffffff, effect: LightEffect.Plain, visualizer: 0 };
+const DEFAULT_LOOK: Look = {
+  clockStyle: 0,
+  clockColor: 0xffffff,
+  weather: true,
+  temperature: true,
+  date: false,
+  lightColor: 0xffffff,
+  effect: LightEffect.Plain,
+  visualizer: 0,
+  marquee: 'Hello',
+  marqueeColor: 0xffffff,
+  marqueeSpeed: 15,
+};
 
 const storedLook = (): Look => {
   try {
@@ -75,6 +95,8 @@ const show = latest<{ screen: Screen; look: Look }>((client, { screen, look }) =
       return client.showVisualizer(look.visualizer);
     case 'custom':
       return client.showCustom();
+    case 'marquee':
+      return client.showMarquee(look.marquee, { color: rgbOf(look.marqueeColor), speed: look.marqueeSpeed });
     case 'lyrics':
       return client.showLyrics();
     case 'off':
@@ -99,6 +121,7 @@ function ShowButton({ shown, onClick }: { shown: boolean; onClick: () => void })
 export default function ScreenTab() {
   const ditoo = useDitoo();
   const [look, setLook] = useState(storedLook);
+  const [text, setText] = useState(look.marquee);
   const settings = useLoad(loadSettings);
   const drawings = useLoad(loadDrawings);
   const [clearing, setClearing] = useState<number | null>(null);
@@ -147,6 +170,23 @@ export default function ScreenTab() {
     }
   };
 
+  const showText = () => {
+    const marquee = text.trim();
+
+    if (marquee && marquee !== look.marquee) {
+      change({ marquee });
+    }
+  };
+
+  useEffect(() => {
+    if (ditoo.screen !== 'marquee') {
+      return;
+    }
+
+    const timer = setTimeout(showText, TYPING_MS);
+    return () => clearTimeout(timer);
+  }, [text, look, ditoo.screen]);
+
   const clear = async (slot: number) => {
     setBusy(true);
 
@@ -188,7 +228,7 @@ export default function ScreenTab() {
           }}
         />
       </Section>
-      <div role="group" aria-label="Screens" className="mt-6 grid grid-cols-3 gap-3">
+      <div role="group" aria-label="Screens" className="mt-6 grid grid-cols-3 gap-3 md:grid-cols-4">
         {TILES.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -279,6 +319,31 @@ export default function ScreenTab() {
               }
             />
           ))}
+        </Section>
+      )}
+
+      {ditoo.screen === 'marquee' && (
+        <Section title="Text" footer="To keep text on the Ditoo Pro, make it in Draw and add it to Custom.">
+          <div className="px-4 py-2.5">
+            <input
+              aria-label="Your text"
+              className={input}
+              value={text}
+              maxLength={MAX_MARQUEE_LENGTH}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              onBlur={() => (text.trim() ? showText() : setText(look.marquee))}
+            />
+          </div>
+          <ColorRow label="Colour" value={look.marqueeColor} onChange={(marqueeColor) => change({ marqueeColor })} />
+          <Slider
+            label="Speed"
+            min={1}
+            max={30}
+            value={look.marqueeSpeed}
+            text={look.marqueeSpeed < 10 ? 'Slow' : look.marqueeSpeed < 21 ? 'Medium' : 'Fast'}
+            onChange={(marqueeSpeed) => change({ marqueeSpeed })}
+          />
         </Section>
       )}
 

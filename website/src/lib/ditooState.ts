@@ -4,14 +4,14 @@ import type { CurrentWeather } from './weather';
 
 // The Ditoo Pro stays connected while you move between tabs, as the page doesn't reload, so this lives outside the pages.
 
-export type Screen = 'clock' | 'light' | 'cloud' | 'visualizer' | 'custom' | 'lyrics' | 'off';
+export type Screen = 'clock' | 'light' | 'cloud' | 'visualizer' | 'custom' | 'marquee' | 'lyrics' | 'off';
 
 export interface DitooState {
   status: 'disconnected' | 'connecting' | 'connected';
   name: string | null;
   connectedAt: number | null;
   firmware: number | null;
-  // What it shows, as far as Lyra knows. Pictures and text show none.
+  // What it shows, as far as Lyra knows. Pictures show none.
   screen: Screen | null;
   // The Custom slot it shows, once one is picked here.
   slot: number | null;

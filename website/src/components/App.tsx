@@ -44,7 +44,7 @@ const ROUTES: Route[] = [
   { path: /^\/sensors\/(?<id>\d+)\/(?<metric>[\w-]+)\/data\/(?:(?<date>\d{4}-\d{2}-\d{2})\/)?$/, title: 'Recorded Data', tab: 'sensors', shared: true, View: DataPage },
   { path: /^\/sources\/$/, title: 'Sources', tab: 'sources', View: SourceList },
   { path: /^\/sources\/(?<id>\d+)\/$/, title: 'Source', tab: 'sources', shared: true, View: SourcePage },
-  { path: /^\/ditoo\/(?:(?<section>draw|text|settings)\/)?$/, title: 'Ditoo', tab: 'ditoo', View: Ditoo, page: () => 'ditoo' },
+  { path: /^\/ditoo\/(?:(?<section>draw|settings)\/)?$/, title: 'Ditoo', tab: 'ditoo', View: Ditoo, page: () => 'ditoo' },
   { path: /^\/settings\/$/, title: 'Settings', View: Settings },
 ];
 

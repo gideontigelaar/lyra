@@ -13,7 +13,7 @@ interface Props {
 }
 
 // For the screens and text. Draw has its own, with more.
-export const COLORS = [0xffffff, 0xffd9a0, 0xff3b30, 0xff9500, 0xffd60a, 0x34c759, 0x0a84ff];
+const COLORS = [0xffffff, 0xffd9a0, 0xff3b30, 0xff9500, 0xffd60a, 0x34c759, 0x0a84ff];
 
 const swatch = 'size-7 shrink-0 rounded-full transition duration-200';
 const ring = 'ring-2 ring-accent ring-offset-2 ring-offset-surface';
