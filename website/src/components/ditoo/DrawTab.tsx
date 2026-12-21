@@ -243,8 +243,8 @@ export default function DrawTab() {
       setDraft((now) => (now.id === draft.id ? { ...now, id, name, changed: now.frames !== frames || now.frameMs !== draft.frameMs } : now));
       drawings.reload();
 
-      if (!quiet) {
-        showNotice(added ? `Added ${name} to Drawings` : `Saved ${name}`);
+      if (added && !quiet) {
+        showNotice(`Added ${name} to Drawings`);
       }
 
       return id;
@@ -350,7 +350,11 @@ export default function DrawTab() {
         }
 
         await updateDrawing(id, { slot: toSlot });
-        showNotice(show ? `Added ${draft.name} to slot ${toSlot + 1}` : `Saved ${draft.name}, also in slot ${toSlot + 1}`);
+
+        if (show) {
+          showNotice(`Added ${draft.name} to slot ${toSlot + 1}`);
+        }
+
         drawings.reload();
         setDialog(null);
       } else if (animated) {
@@ -387,12 +391,6 @@ export default function DrawTab() {
     setCurrent(Math.max(0, current - 1));
   };
 
-  // An icon alone may not say what it does, so an alert does once it's on.
-  const toggle = (label: string, does: string, on: boolean, set: (on: boolean) => void) => {
-    set(!on);
-    showNotice(on ? `${label} off` : `${label} on. ${does}`);
-  };
-
   // One panel, in the order it has on phones. On wider screens the tools and Send go next to the canvas, and the frames under both.
   return (
     <>
@@ -418,7 +416,7 @@ export default function DrawTab() {
                 aria-pressed={mirror}
                 disabled={busy}
                 className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
-                onClick={() => toggle('Mirror', 'Both halves draw at once', mirror, setMirror)}
+                onClick={() => setMirror(!mirror)}
               >
                 <FlipHorizontalIcon weight="fill" className="size-5" aria-hidden="true" />
               </button>
@@ -429,7 +427,7 @@ export default function DrawTab() {
                 aria-pressed={ghost}
                 disabled={busy}
                 className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
-                onClick={() => toggle('Ghost frame', 'The frame before shows faintly', ghost, setGhost)}
+                onClick={() => setGhost(!ghost)}
               >
                 <GhostIcon weight="fill" className="size-5" aria-hidden="true" />
               </button>
@@ -533,7 +531,7 @@ export default function DrawTab() {
                 aria-pressed={live}
                 disabled={busy}
                 className="flex w-12 shrink-0 items-center justify-center rounded-full bg-fill ring-accent transition duration-200 ease-out ring-inset hover:opacity-80 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent/10 aria-pressed:text-accent aria-pressed:ring-2"
-                onClick={() => toggle('Live drawing', 'The Ditoo Pro shows every change', live, setLive)}
+                onClick={() => setLive(!live)}
               >
                 <ScreencastIcon weight="fill" className="size-5" aria-hidden="true" />
               </button>
