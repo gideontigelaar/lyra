@@ -53,7 +53,6 @@ export type Ditoo = Pick<
   | 'clearSlot'
 >;
 
-const RECONNECT_SECONDS = [1, 2, 4, 8];
 const WEATHER_MS = 15 * 60000;
 
 const SCREENS: Record<number, Screen> = {
@@ -67,8 +66,6 @@ const SCREENS: Record<number, Screen> = {
 let client: Ditoo | null = null;
 // Set while we close the link ourselves, so it isn't taken for a drop.
 let leaving = false;
-// Counts the times it connects or drops, so an older try to reconnect stops.
-let attempt = 0;
 let weatherTimer = 0;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -208,8 +205,6 @@ export const refreshDitoo = async () => {
 
 const opened = async () => {
   updateDitoo({ status: 'connected', connectedAt: Date.now() });
-  await refreshDitoo();
-  await sync();
   clearInterval(weatherTimer);
   weatherTimer = window.setInterval(async () => {
     const settings = await loadSettings().catch(() => null);
@@ -218,50 +213,25 @@ const opened = async () => {
       sendWeather(settings.weather_location);
     }
   }, WEATHER_MS);
+  await refreshDitoo();
+  await sync();
 };
 
-// The same device connects again without the chooser, until the page reloads.
-const dropped = async (lost: Ditoo) => {
-  clearInterval(weatherTimer);
-
+const dropped = (lost: Ditoo) => {
   // While connecting, connectDitoo tries again itself.
   if (lost !== client || ditooState().status === 'connecting') {
     return;
   }
 
-  if (leaving) {
-    updateDitoo({ ...emptyDitoo, name: ditooState().name });
-    return;
-  }
+  clearInterval(weatherTimer);
 
-  updateDitoo({ status: 'reconnecting' });
-  const own = ++attempt;
-
-  for (const seconds of RECONNECT_SECONDS) {
-    await sleep(seconds * 1000);
-
-    if (own !== attempt) {
-      return;
-    }
-
-    try {
-      await lost.connect();
-
-      // Disconnect was pressed in the meantime.
-      if (own !== attempt) {
-        await lost.disconnect();
-        return;
-      }
-
-      await opened();
-      return;
-    } catch {
-      // Tries again, a bit later.
-    }
+  // The Ditoo Pro often doesn't answer the old link anymore, so connecting starts over with the chooser.
+  if (!leaving) {
+    client = null;
+    showError(`Lost the connection to ${ditooState().name ?? 'the Ditoo Pro'}`);
   }
 
   updateDitoo({ ...emptyDitoo, name: ditooState().name });
-  showError(`Lost the connection to ${ditooState().name ?? 'the Ditoo Pro'}`);
 };
 
 // Null when the chooser was closed without picking one, which is no error.
@@ -304,7 +274,6 @@ export const connectDitoo = async () => {
     }
 
     leaving = false;
-    attempt++;
     updateDitoo({ status: 'connecting' });
 
     try {
@@ -326,7 +295,6 @@ export const connectDitoo = async () => {
 
 export const disconnectDitoo = async () => {
   leaving = true;
-  attempt++;
   clearInterval(weatherTimer);
   await client?.disconnect();
   updateDitoo({ ...emptyDitoo, name: ditooState().name });

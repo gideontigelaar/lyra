@@ -4,7 +4,6 @@ import { ditooSupported, useDitoo } from '../../lib/ditooState';
 import { type Params, navigate } from '../../lib/router';
 import { placeholder, textButton } from '../../lib/ui';
 import PageHeader from '../ui/PageHeader';
-import Warning from '../ui/Warning';
 import ConnectCard from './ConnectCard';
 import DrawTab from './DrawTab';
 import ScreenTab from './ScreenTab';
@@ -27,7 +26,7 @@ const open = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
 export default function DitooPage({ params }: { params: Params }) {
   const { status, name } = useDitoo();
   const section = SECTIONS.find((item) => item.id === (params.section ?? 'screen')) ?? SECTIONS[0];
-  const linked = status === 'connected' || status === 'reconnecting';
+  const connected = status === 'connected';
 
   // Things changed on the Ditoo Pro itself show when you come back to the page.
   useEffect(() => {
@@ -45,22 +44,20 @@ export default function DitooPage({ params }: { params: Params }) {
     );
   }
 
-  const subtitle = status === 'connected' ? `Connected · ${name}` : status === 'reconnecting' ? <Warning>Reconnecting to {name}…</Warning> : 'Not connected';
-
   return (
     <>
       <PageHeader
         title="Ditoo"
-        subtitle={subtitle}
+        subtitle={connected ? `Connected · ${name}` : 'Not connected'}
         actions={
-          linked && (
+          connected && (
             <button type="button" className={textButton} onClick={disconnectDitoo}>
               Disconnect
             </button>
           )
         }
       />
-      {linked ? (
+      {connected ? (
         <>
           <nav aria-label="Ditoo" className="mb-6 flex rounded-full bg-fill p-0.5">
             {SECTIONS.map((item) => (
@@ -75,9 +72,7 @@ export default function DitooPage({ params }: { params: Params }) {
               </a>
             ))}
           </nav>
-          <div inert={status === 'reconnecting'} className={`transition-opacity ${status === 'reconnecting' ? 'opacity-50' : ''}`}>
-            <section.View />
-          </div>
+          <section.View />
         </>
       ) : (
         <ConnectCard />

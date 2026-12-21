@@ -7,7 +7,7 @@ import type { CurrentWeather } from './weather';
 export type Screen = 'clock' | 'light' | 'cloud' | 'visualizer' | 'custom' | 'lyrics' | 'off';
 
 export interface DitooState {
-  status: 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+  status: 'disconnected' | 'connecting' | 'connected';
   name: string | null;
   connectedAt: number | null;
   firmware: number | null;
