@@ -98,10 +98,26 @@ CREATE TABLE users (
     dashboard        JSON                          NULL DEFAULT NULL,
     temperature_unit ENUM('celsius', 'fahrenheit') NOT NULL DEFAULT 'celsius',
     time_zone        VARCHAR(64)                   NULL DEFAULT NULL,
+    ditoo_clock      TINYINT(1)                    NOT NULL DEFAULT 1,
+    ditoo_weather    TINYINT(1)                    NOT NULL DEFAULT 1,
+    weather_location JSON                          NULL DEFAULT NULL,
     created_at       TIMESTAMP                     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id),
     UNIQUE KEY (handle),
     UNIQUE KEY (name)
+);
+
+CREATE TABLE drawings (
+    drawing_id SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id    SMALLINT UNSIGNED NOT NULL,
+    name       VARCHAR(50)       NOT NULL,
+    frames     JSON              NOT NULL,
+    frame_ms   SMALLINT UNSIGNED NOT NULL,
+    slot       TINYINT UNSIGNED  NULL DEFAULT NULL,
+    created_at TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (drawing_id),
+    UNIQUE KEY (user_id, slot),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE passkeys (
