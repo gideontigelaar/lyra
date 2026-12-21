@@ -1,5 +1,6 @@
-import { BroadcastIcon, GearSixIcon, type Icon, PulseIcon, SquaresFourIcon } from '@phosphor-icons/react';
+import { BroadcastIcon, GearSixIcon, type Icon, PulseIcon, SpeakerHifiIcon, SquaresFourIcon } from '@phosphor-icons/react';
 import { type ComponentType, useEffect } from 'react';
+import { ditooSupported, useDitoo } from '../lib/ditooState';
 import { useLoad } from '../lib/load';
 import { SUMMARY } from '../lib/paths';
 import { type Params, type Trail, navigate, pageState, useLocation } from '../lib/router';
@@ -19,7 +20,7 @@ import Message from './ui/Message';
 import PageHeader from './ui/PageHeader';
 import Wordmark from './Wordmark';
 
-type Tab = 'summary' | 'sensors' | 'sources';
+type Tab = 'summary' | 'sensors' | 'sources' | 'ditoo';
 
 interface Route {
   path: RegExp;
@@ -43,6 +44,7 @@ const ROUTES: Route[] = [
   { path: /^\/sensors\/(?<id>\d+)\/(?<metric>[\w-]+)\/data\/(?:(?<date>\d{4}-\d{2}-\d{2})\/)?$/, title: 'Recorded Data', tab: 'sensors', shared: true, View: DataPage },
   { path: /^\/sources\/$/, title: 'Sources', tab: 'sources', View: SourceList },
   { path: /^\/sources\/(?<id>\d+)\/$/, title: 'Source', tab: 'sources', shared: true, View: SourcePage },
+  { path: /^\/ditoo\/(?:(?<section>draw|text|settings)\/)?$/, title: 'Ditoo', tab: 'ditoo', View: Ditoo, page: () => 'ditoo' },
   { path: /^\/settings\/$/, title: 'Settings', View: Settings },
 ];
 
@@ -66,6 +68,14 @@ const findRoute = (pathname: string) => {
 // Each tab opens on the page it was left on. It's only kept in memory, so loading the page again starts every tab afresh. Popups don't count, only pages.
 const memory: Partial<Record<Tab, { href: string; trail: Trail[] }>> = {};
 
+// In a file of its own, as only some browsers can use it.
+const loadDitoo = () => import('./ditoo/DitooPage');
+
+function Ditoo({ params }: { params: Params }) {
+  const page = useLoad(loadDitoo);
+  return page.data ? <page.data.default params={params} /> : <Message error={page.error} loading />;
+}
+
 function NotFound() {
   return (
     <>
@@ -79,9 +89,10 @@ const TABS: { id: Tab; label: string; href: string; Icon: Icon }[] = [
   { id: 'summary', label: 'Summary', href: '/', Icon: SquaresFourIcon },
   { id: 'sensors', label: 'Sensors', href: '/sensors/', Icon: PulseIcon },
   { id: 'sources', label: 'Sources', href: '/sources/', Icon: BroadcastIcon },
+  { id: 'ditoo', label: 'Ditoo', href: '/ditoo/', Icon: SpeakerHifiIcon },
 ];
 
-const ROOTS = new Set(['/', '/sensors/', '/sources/']);
+const ROOTS = new Set(['/', '/sensors/', '/sources/', '/ditoo/']);
 
 // A tab goes where it was left, or to its first page when it's the tab you're in.
 const tabHref = (tab: Tab, href: string, current?: Tab) => {
@@ -90,6 +101,9 @@ const tabHref = (tab: Tab, href: string, current?: Tab) => {
 };
 
 function Tabs({ current, bottom = false }: { current?: Tab; bottom?: boolean }) {
+  // The Ditoo stays connected on the other tabs, so its tab shows that it is.
+  const connected = useDitoo().status === 'connected';
+
   return (
     <nav
       aria-label="Main"
@@ -97,17 +111,20 @@ function Tabs({ current, bottom = false }: { current?: Tab; bottom?: boolean }) 
         bottom ? 'fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-fit md:hidden' : 'hidden md:flex'
       }`}
     >
-      {TABS.map(({ id, label, href, Icon }) => (
+      {TABS.filter(({ id }) => id !== 'ditoo' || ditooSupported()).map(({ id, label, href, Icon }) => (
         <a
           key={id}
           href={tabHref(id, href, current)}
           data-tab={id}
           aria-current={id === current ? 'page' : undefined}
           className={`flex items-center rounded-full font-semibold transition duration-200 ease-out aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent ${
-            bottom ? 'min-w-20 flex-col gap-0.5 px-4 py-1.5 text-caption-2' : 'gap-2 px-4 py-1.5 text-sm'
+            bottom ? 'min-w-[min(5rem,22.5vw)] flex-col gap-0.5 px-3 py-1.5 text-caption-2' : 'gap-2 px-4 py-1.5 text-sm'
           }`}
         >
-          <Icon weight="fill" className={bottom ? 'size-6' : 'size-5'} aria-hidden="true" />
+          <span className="relative">
+            <Icon weight="fill" className={bottom ? 'size-6' : 'size-5'} aria-hidden="true" />
+            {id === 'ditoo' && connected && <span title="Connected" className="absolute -top-0.5 -right-1 size-2 rounded-full bg-good ring-2 ring-surface" />}
+          </span>
           {label}
         </a>
       ))}
@@ -128,6 +145,13 @@ export default function App() {
   useEffect(() => {
     document.title = `${route?.title ?? 'Not found'} · Lyra`;
   }, [route]);
+
+  // Comes after the first page, so that doesn't wait for it and opening the tab doesn't either.
+  useEffect(() => {
+    if (ditooSupported()) {
+      loadDitoo().catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     if (pathname === `${SUMMARY}/`) {

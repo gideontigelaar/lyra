@@ -6,12 +6,12 @@ import { signInScript, themeScript } from './src/scripts/inline.mjs';
 
 const hash = (script) => `sha256-${createHash('sha256').update(script).digest('base64')}`;
 
-// Serves every address under /sensors/ and /sources/ with that section's page, like public/*/.htaccess does on the server.
+// Serves every address under /sensors/, /sources/ and /ditoo/ with that section's page, like public/*/.htaccess does on the server.
 const appAddresses = {
   name: 'app-addresses',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
-      const section = req.url?.match(/^\/(summary|sensors|sources)\/[^?]+/)?.[1];
+      const section = req.url?.match(/^\/(summary|sensors|sources|ditoo)\/[^?]+/)?.[1];
 
       if (section) {
         req.url = `/${section}/`;

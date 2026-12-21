@@ -1,0 +1,2 @@
+# Every address under /ditoo/ is the same app page, which reads the rest of the address itself.
+FallbackResource /ditoo/index.html

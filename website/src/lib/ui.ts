@@ -30,7 +30,9 @@ export const textButton = `${text} text-body text-accent`;
 
 export const dangerTextButton = `${text} text-body text-danger`;
 
-// A smaller one at the end of a row, like Remove next to a passkey.
+// Smaller ones at the end of a row, like Remove next to a passkey.
+export const rowButton = `${text} text-subheadline text-accent`;
+
 export const rowDangerButton = `${text} text-subheadline text-danger`;
 
 export const iconButton =

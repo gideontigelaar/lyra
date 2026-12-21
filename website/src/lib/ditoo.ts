@@ -1,0 +1,216 @@
+import { DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
+import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
+import { failure } from './load';
+import { showError } from './toast';
+
+const RECONNECT_SECONDS = [1, 2, 4, 8];
+
+const SCREENS: Record<number, Screen> = {
+  [DisplayMode.Clock]: 'clock',
+  [DisplayMode.Light]: 'light',
+  [DisplayMode.Cloud]: 'cloud',
+  [DisplayMode.Visualizer]: 'visualizer',
+  [DisplayMode.Custom]: 'custom',
+};
+
+let client: DitooClient | null = null;
+// Set while we close the link ourselves, so it isn't taken for a drop.
+let leaving = false;
+// Counts the times it connects or drops, so an older try to reconnect stops.
+let attempt = 0;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const ditooClient = () => (client?.connected ? client : null);
+
+// The library's own words for a missing answer are about Bluetooth packets.
+export const ditooFailure = (e: unknown) => {
+  const message = failure(e);
+  return /timed out/i.test(message) ? "The Ditoo Pro didn't answer" : message;
+};
+
+// Runs a command, if the Ditoo Pro is connected. A failure shows as an alert, and what changed already goes back to what the Ditoo Pro says.
+export const onDitoo = async <T>(command: (client: DitooClient) => Promise<T>): Promise<T | undefined> => {
+  const connected = ditooClient();
+
+  if (!connected) {
+    return undefined;
+  }
+
+  try {
+    return await command(connected);
+  } catch (e) {
+    showError(ditooFailure(e));
+    refreshDitoo();
+    return undefined;
+  }
+};
+
+export const showSlot = (slot: number) =>
+  onDitoo(async (connected) => {
+    await connected.showSlot(slot);
+    updateDitoo({ screen: 'custom', slot });
+  });
+
+// For values that change fast, like a slider's: while one is on its way only the newest waits, so the Ditoo Pro never falls behind.
+export const latest = <T>(send: (client: DitooClient, value: T) => Promise<void>) => {
+  let next: { value: T } | null = null;
+  let busy = false;
+
+  return async (value: T) => {
+    next = { value };
+
+    if (busy) {
+      return;
+    }
+
+    busy = true;
+
+    while (next) {
+      const current = next.value;
+      next = null;
+      await onDitoo((connected) => send(connected, current));
+    }
+
+    busy = false;
+  };
+};
+
+export const refreshDitoo = async () => {
+  const connected = ditooClient();
+
+  if (!connected) {
+    return;
+  }
+
+  // Each on its own, so one the Ditoo Pro doesn't answer leaves the others.
+  const read = <T>(command: () => Promise<T>) => command().catch(() => null);
+  const deviceState = await read(() => connected.getState());
+  const volume = await read(() => connected.getVolume());
+  const playing = await read(() => connected.getPlayStatus());
+  const firmware = ditooState().firmware ?? (await read(() => connected.getFirmware()))?.[0] ?? null;
+
+  let { screen } = ditooState();
+
+  // It says Light when it's off, and nothing we know for the song title, so those two stay until it shows something else.
+  if (deviceState && !(screen === 'off' && deviceState.mode === DisplayMode.Light) && !(screen === 'lyrics' && !SCREENS[deviceState.mode])) {
+    screen = SCREENS[deviceState.mode] ?? null;
+  }
+
+  updateDitoo({
+    screen,
+    brightness: deviceState ? Math.min(deviceState.brightness, MAX_BRIGHTNESS) : ditooState().brightness,
+    volume: volume ?? ditooState().volume,
+    playing: playing ?? ditooState().playing,
+    firmware,
+  });
+};
+
+const opened = async () => {
+  updateDitoo({ status: 'connected', connectedAt: Date.now() });
+  await refreshDitoo();
+};
+
+// The same device connects again without the chooser, until the page reloads.
+const dropped = async (lost: DitooClient) => {
+  // While connecting, connectDitoo tries again itself.
+  if (lost !== client || ditooState().status === 'connecting') {
+    return;
+  }
+
+  if (leaving) {
+    updateDitoo({ ...emptyDitoo, name: ditooState().name });
+    return;
+  }
+
+  updateDitoo({ status: 'reconnecting' });
+  const own = ++attempt;
+
+  for (const seconds of RECONNECT_SECONDS) {
+    await sleep(seconds * 1000);
+
+    if (own !== attempt) {
+      return;
+    }
+
+    try {
+      await lost.connect();
+
+      // Disconnect was pressed in the meantime.
+      if (own !== attempt) {
+        await lost.disconnect();
+        return;
+      }
+
+      await opened();
+      return;
+    } catch {
+      // Tries again, a bit later.
+    }
+  }
+
+  updateDitoo({ ...emptyDitoo, name: ditooState().name });
+  showError(`Lost the connection to ${ditooState().name ?? 'the Ditoo Pro'}`);
+};
+
+// Null when the chooser was closed without picking one, which is no error.
+const pickDitoo = async (): Promise<{ picked: DitooClient; name: string } | null> => {
+  try {
+    const device = await requestDitooDevice();
+    return { picked: new DitooClient(new WebBluetoothTransport(device)), name: device.name ?? 'Ditoo Pro' };
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'NotFoundError') {
+      return null;
+    }
+
+    throw e;
+  }
+};
+
+export const connectDitoo = async () => {
+  if (ditooState().status === 'connecting' || ditooState().status === 'connected') {
+    return;
+  }
+
+  try {
+    // The chooser needs the click that got here, so it comes before anything else that waits.
+    if (!client) {
+      const chosen = await pickDitoo();
+
+      if (!chosen) {
+        return;
+      }
+
+      const { picked, name } = chosen;
+      picked.onDisconnect(() => dropped(picked));
+      client = picked;
+      updateDitoo({ name });
+    }
+
+    leaving = false;
+    attempt++;
+    updateDitoo({ status: 'connecting' });
+
+    try {
+      await client.connect();
+    } catch {
+      // The first try right after the Ditoo Pro turns on often fails.
+      await sleep(1000);
+      await client.connect();
+    }
+
+    await opened();
+  } catch (e) {
+    // The next try shows the chooser again, in case it was the wrong one.
+    client = null;
+    updateDitoo({ status: 'disconnected' });
+    showError(`Couldn't connect: ${ditooFailure(e)}`);
+  }
+};
+
+export const disconnectDitoo = async () => {
+  leaving = true;
+  attempt++;
+  await client?.disconnect();
+  updateDitoo({ ...emptyDitoo, name: ditooState().name });
+};

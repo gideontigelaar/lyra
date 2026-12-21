@@ -22,12 +22,14 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "astro": "^7.4.10",
+    "ditoo-pro-controller": "github:gideontigelaar/ditoo-pro-controller#v1.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
   },
   "allowScripts": {
-    "fsevents@2.3.3": true
+    "fsevents@2.3.3": true,
+    "github:gideontigelaar/ditoo-pro-controller#f44b4fc85f84f444a5aa4601cc40ac7c27cdb18c": true
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
