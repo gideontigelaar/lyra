@@ -457,7 +457,7 @@ export default function DrawTab() {
           <ColorPicker label="Colour" colors={PALETTE} value={color} picks={picks} disabled={busy || tool === 'eraser' || tool === 'picker'} onChange={setColor} />
         </div>
 
-        <div role="group" aria-label="Frames" className="flex flex-wrap items-center border-t border-line px-4 pt-3 pb-4 max-sm:pb-2.5 md:col-span-2 md:row-start-3">
+        <div role="group" aria-label="Frames" className="flex flex-wrap items-center border-t border-line px-4 pt-3 pb-4 md:col-span-2 md:row-start-3">
           <button
             type="button"
             title={playing === null ? 'Play' : 'Stop'}
@@ -468,8 +468,8 @@ export default function DrawTab() {
           >
             {playing === null ? <PlayIcon weight="fill" className="size-5" aria-hidden="true" /> : <StopIcon weight="fill" className="size-5" aria-hidden="true" />}
           </button>
-          <span className="mr-2 ml-1 min-w-28 text-subheadline max-sm:flex-1 font-semibold tabular-nums">
-            Frame {(playing ?? current) + 1} of {frames.length}
+          <span className="mr-1 ml-1 min-w-15 text-subheadline font-semibold tabular-nums sm:mr-2 sm:min-w-28">
+            <span className="max-sm:hidden">Frame</span> {(playing ?? current) + 1} of {frames.length}
           </span>
           <select
             title="Time per frame"
@@ -488,8 +488,7 @@ export default function DrawTab() {
                 </option>
               ))}
           </select>
-          {/* Under the frames on phones. */}
-          <div className="flex items-center gap-0.5 max-sm:order-last max-sm:mt-1 max-sm:w-full max-sm:justify-between max-sm:px-3 sm:-mr-2 sm:ml-auto">
+          <div className="-mr-2 ml-auto flex items-center gap-0.5">
             <button type="button" title={full ? FULL : 'Duplicate frame'} className={iconButton} aria-label="Duplicate frame" disabled={busy || full} onClick={() => insert(frame.slice())}>
               <CopyIcon weight="fill" className="size-5" aria-hidden="true" />
             </button>
