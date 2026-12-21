@@ -57,6 +57,13 @@ export const showSlot = (slot: number) =>
     updateDitoo({ screen: 'custom', slot });
   });
 
+export const clearSlot = (slot: number) =>
+  onDitoo(async (connected) => {
+    await connected.clearSlot(slot);
+    updateDitoo({ slot: ditooState().slot === slot ? null : ditooState().slot });
+    return true;
+  });
+
 // For values that change fast, like a slider's: while one is on its way only the newest waits, so the Ditoo Pro never falls behind.
 export const latest = <T>(send: (client: DitooClient, value: T) => Promise<void>) => {
   let next: { value: T } | null = null;

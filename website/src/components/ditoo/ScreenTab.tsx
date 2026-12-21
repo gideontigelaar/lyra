@@ -2,13 +2,17 @@ import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicN
 import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
 import { useEffect, useState } from 'react';
 import { rgbOf } from '../../lib/colors';
-import { ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
+import { clearSlot, ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
-import { useLoad } from '../../lib/load';
+import { loadDrawings, updateDrawing } from '../../lib/drawings';
+import { failure, useLoad } from '../../lib/load';
 import { loadSettings } from '../../lib/settings';
-import { card, inlineSelect, pressable, rowButton } from '../../lib/ui';
+import { showError, showNotice } from '../../lib/toast';
+import { card, inlineSelect, pressable, rowButton, rowDangerButton } from '../../lib/ui';
 import { Chip } from '../MetricChip';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import { Row, Section } from '../ui/List';
+import Message from '../ui/Message';
 import Slider from '../ui/Slider';
 import Switch from '../ui/Switch';
 import { ColorRow } from './ColorPicker';
@@ -83,9 +87,10 @@ const sendVolume = latest<number>((client, value) => client.setVolume(value));
 
 const musicButton = 'inline-flex size-11 items-center justify-center rounded-full transition hover:bg-fill active:scale-90';
 
+// As wide as "Showing", so what's next to it stays in place.
 function ShowButton({ shown, onClick }: { shown: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={rowButton} disabled={shown} onClick={onClick}>
+    <button type="button" className={`${rowButton} min-w-20 text-right`} disabled={shown} onClick={onClick}>
       {shown ? 'Showing' : 'Show'}
     </button>
   );
@@ -95,7 +100,11 @@ export default function ScreenTab() {
   const ditoo = useDitoo();
   const [look, setLook] = useState(storedLook);
   const settings = useLoad(loadSettings);
+  const drawings = useLoad(loadDrawings);
+  const [clearing, setClearing] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const off = ditoo.screen === 'off';
+  const slots = Array.from({ length: SLOT_COUNT }, (_, slot) => drawings.data?.find((drawing) => drawing.slot === slot));
 
   // The music can also start or stop on the phone.
   useEffect(() => {
@@ -138,6 +147,24 @@ export default function ScreenTab() {
     }
   };
 
+  const clear = async (slot: number) => {
+    setBusy(true);
+
+    if (await clearSlot(slot)) {
+      try {
+        await updateDrawing(slots[slot]!.id, { slot: null });
+        showNotice(`Cleared slot ${slot + 1}`);
+      } catch (e) {
+        showError(failure(e));
+      }
+
+      drawings.reload();
+      setClearing(null);
+    }
+
+    setBusy(false);
+  };
+
   const play = async (playing: boolean) => {
     updateDitoo({ playing });
     await onDitoo((client) => client.setPlayStatus(playing));
@@ -145,6 +172,7 @@ export default function ScreenTab() {
 
   return (
     <>
+      <Message error={drawings.error} />
       <Section>
         <Row label="Screen" detail={off ? 'Off' : 'On'} trailing={<Switch label="Screen" checked={!off} onChange={(on) => pick(on ? before : 'off')} />} />
         <Slider
@@ -229,9 +257,27 @@ export default function ScreenTab() {
       )}
 
       {ditoo.screen === 'custom' && (
-        <Section title="Custom" footer="Slots stay on the Ditoo Pro, also when it's turned off.">
-          {Array.from({ length: SLOT_COUNT }, (_, slot) => (
-            <Row key={slot} label={`Slot ${slot + 1}`} trailing={<ShowButton shown={ditoo.slot === slot} onClick={() => showSlot(slot)} />} />
+        <Section title="Custom" footer="Slots stay on the Ditoo Pro, also when it's turned off. Fill them from Draw.">
+          {slots.map((drawing, slot) => (
+            <Row
+              key={slot}
+              label={
+                <>
+                  <span className="block">Slot {slot + 1}</span>
+                  {drawing && <span className="block truncate text-footnote text-muted">{drawing.name}</span>}
+                </>
+              }
+              trailing={
+                <span className="flex items-center">
+                  {drawing && (
+                    <button type="button" className={rowDangerButton} onClick={() => setClearing(slot)}>
+                      Clear
+                    </button>
+                  )}
+                  <ShowButton shown={ditoo.slot === slot} onClick={() => showSlot(slot)} />
+                </span>
+              }
+            />
           ))}
         </Section>
       )}
@@ -270,6 +316,17 @@ export default function ScreenTab() {
           }}
         />
       </Section>
+
+      <ConfirmDialog
+        open={clearing !== null}
+        title={`Clear slot ${(clearing ?? 0) + 1}?`}
+        confirm="Clear"
+        busy={busy}
+        onClose={() => setClearing(null)}
+        onConfirm={() => clearing !== null && clear(clearing)}
+      >
+        {clearing !== null && slots[clearing]?.name} stays in your drawings.
+      </ConfirmDialog>
     </>
   );
 }

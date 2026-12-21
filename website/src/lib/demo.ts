@@ -125,6 +125,59 @@ let settings = {
   ditoo_weather: true,
   weather_location: { name: 'Amsterdam', region: 'North Holland, Netherlands', latitude: 52.374, longitude: 4.89 },
 };
+// Drawings from text pictures, a colour per letter. Frames are 256 pixels as rrggbb, like the API stores them.
+const picture = (rows: string[], colors: Record<string, string>) =>
+  Array.from({ length: 16 }, (_, y) => (rows[y] ?? '').padEnd(16, '.'))
+    .join('')
+    .replace(/./g, (pixel) => colors[pixel] ?? '000000');
+const heart = { r: 'ff4d6d', w: 'ffd6dc' };
+const rain = { w: 'e6ecf5', b: '4d93e8' };
+let drawings = [
+  {
+    id: 1,
+    name: 'Heart',
+    frames: [
+      picture(
+        [
+          '',
+          '',
+          '',
+          '...rrr....rrr...',
+          '..rrrrr..rrrrr..',
+          '.rrwwrrrrrrrrrr.',
+          '.rrwrrrrrrrrrrr.',
+          '.rrrrrrrrrrrrrr.',
+          '..rrrrrrrrrrrr..',
+          '...rrrrrrrrrr...',
+          '....rrrrrrrr....',
+          '.....rrrrrr.....',
+          '......rrrr......',
+          '.......rr',
+        ],
+        heart,
+      ),
+      picture(['', '', '', '', '....rr....rr....', '...rrrr..rrrr...', '...rwrrrrrrrr...', '...rrrrrrrrrr...', '....rrrrrrrr....', '.....rrrrrr.....', '......rrrr......', '.......rr'], heart),
+    ],
+    frame_ms: 400,
+    slot: 0 as number | null,
+  },
+  {
+    id: 2,
+    name: 'Rain cloud',
+    frames: [
+      picture(
+        ['', '', '', '.....wwww', '....wwwwww', '..wwwwwwwwwww', '.wwwwwwwwwwwww', '.wwwwwwwwwwwww', '..wwwwwwwwwww', '', '...b...b...b', '..b...b...b', '', '....b...b...b', '...b...b...b'],
+        rain,
+      ),
+      picture(
+        ['', '', '', '.....wwww', '....wwwwww', '..wwwwwwwwwww', '.wwwwwwwwwwwww', '.wwwwwwwwwwwww', '..wwwwwwwwwww', '', '....b...b...b', '...b...b...b', '', '...b...b...b', '..b...b...b'],
+        rain,
+      ),
+    ],
+    frame_ms: 250,
+    slot: null as number | null,
+  },
+];
 let passkeys = [
   { id: 1, name: 'iCloud Keychain', created_at: iso(now() - 40 * DAY), last_used_at: iso(now() - 2 * HOUR), current: true },
   { id: 2, name: 'Google Password Manager', created_at: iso(now() - 12 * DAY), last_used_at: iso(now() - 3 * DAY), current: false },
@@ -510,6 +563,29 @@ const routes: Record<string, Handler> = {
   'GET /settings': () => settings,
   'PATCH /settings': ({ body }) => {
     settings = { ...settings, ...body };
+  },
+  'GET /drawings': () => ({ drawings: [...drawings].sort((a, b) => a.name.localeCompare(b.name)) }),
+  'POST /drawings': ({ body }) => {
+    const id = Math.max(0, ...drawings.map((drawing) => drawing.id)) + 1;
+    drawings.push({ id, name: body.name, frames: body.frames, frame_ms: body.frame_ms, slot: null });
+    return { id };
+  },
+  'PATCH /drawings/{id}': ({ id, body }) => {
+    const drawing = drawings.find((item) => item.id === id);
+
+    if (!drawing) {
+      throw new ApiError(404, 'not found');
+    }
+
+    if ('slot' in body && body.slot !== null) {
+      drawings.filter((item) => item.slot === body.slot).forEach((item) => (item.slot = null));
+    }
+
+    const { slot, ...change } = body;
+    Object.assign(drawing, 'slot' in body ? { slot } : {}, change);
+  },
+  'DELETE /drawings/{id}': ({ id }) => {
+    drawings = drawings.filter((drawing) => drawing.id !== id);
   },
   'GET /passkeys': () => ({ passkeys }),
   'POST /passkeys/options': () => {

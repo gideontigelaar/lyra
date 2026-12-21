@@ -6,11 +6,13 @@ import { placeholder, textButton } from '../../lib/ui';
 import PageHeader from '../ui/PageHeader';
 import Warning from '../ui/Warning';
 import ConnectCard from './ConnectCard';
+import DrawTab from './DrawTab';
 import ScreenTab from './ScreenTab';
 import SettingsTab from './SettingsTab';
 
 const SECTIONS = [
   { id: 'screen', label: 'Screen', href: '/ditoo/', View: ScreenTab },
+  { id: 'draw', label: 'Draw', href: '/ditoo/draw/', View: DrawTab },
   { id: 'settings', label: 'Settings', href: '/ditoo/settings/', View: SettingsTab },
 ];
 

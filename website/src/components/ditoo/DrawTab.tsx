@@ -1,0 +1,585 @@
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BroomIcon, CopyIcon, FlipHorizontalIcon, GhostIcon, PencilSimpleIcon, PlayIcon, ScreencastIcon, StopIcon, TrashIcon } from '@phosphor-icons/react';
+import { type UploadProgress, encodeImageAnimation } from 'ditoo-pro-controller';
+import { useEffect, useRef, useState } from 'react';
+import { clearSlot, ditooClient, ditooFailure, latest } from '../../lib/ditoo';
+import { updateDitoo } from '../../lib/ditooState';
+import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
+import { failure, useLoad } from '../../lib/load';
+import { fill } from '../../lib/paint';
+import { showError, showNotice } from '../../lib/toast';
+import { group, iconButton, inlineSelect, primaryButton, rowButton, sectionTitle } from '../../lib/ui';
+import ConfirmDialog from '../ui/ConfirmDialog';
+import { Row } from '../ui/List';
+import Message from '../ui/Message';
+import TextDialog from '../ui/TextDialog';
+import Canvas from './Canvas';
+import ColorPicker from './ColorPicker';
+import DrawingGrid from './DrawingGrid';
+import FrameStrip from './FrameStrip';
+import SendButton from './SendButton';
+import SlotDialog from './SlotDialog';
+import ToolPicker, { TOOLS, type Tool } from './ToolPicker';
+
+const PALETTE = [0xffffff, 0xc2c3c7, 0x5f574f, 0xff4d6d, 0xff77a8, 0xffa300, 0xffec27, 0x00e436, 0x29adff, 0x1d5bd6, 0x83769c];
+
+interface Draft {
+  id: number | null;
+  name: string;
+  frames: Frame[];
+  frameMs: number;
+  changed: boolean;
+}
+
+interface History {
+  past: Frame[][];
+  future: Frame[][];
+}
+
+// What's on its way to the Ditoo Pro, from 0 to 1. The slot is null for showing it straight away.
+interface Upload {
+  slot: number | null;
+  sent: number;
+}
+
+// Four of these and Save fit next to the name on most phones.
+const topButton = `${iconButton} max-[24rem]:p-1.5`;
+
+const FRAME_TIMES = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
+
+const FULL = `A drawing has up to ${MAX_FRAMES} frames`;
+
+const newDraft = (): Draft => ({ id: null, name: 'Untitled', frames: [blankFrame()], frameMs: 200, changed: false });
+
+// What's open stays open while you switch sections or tabs, until the page reloads.
+let kept: { draft: Draft; history: History; current: number; tool: Tool; color: number; mirror: boolean; ghost: boolean; live: boolean } | null = null;
+
+// Reloading drops it, so with unsaved changes the browser asks first.
+window.addEventListener('beforeunload', (event) => kept?.draft.changed && event.preventDefault());
+
+const sendLive = latest<Frame>((client, frame) => {
+  updateDitoo({ screen: null });
+  return client.sendStill(toRgb(frame));
+});
+
+export default function DrawTab() {
+  const [draft, setDraft] = useState(() => kept?.draft ?? newDraft());
+  const [current, setCurrent] = useState(kept?.current ?? 0);
+  const [tool, setTool] = useState<Tool>(kept?.tool ?? 'pen');
+  const [color, setColor] = useState(kept?.color ?? 0xff4d6d);
+  const [picks, setPicks] = useState(0);
+  const [mirror, setMirror] = useState(kept?.mirror ?? false);
+  const [ghost, setGhost] = useState(kept?.ghost ?? true);
+  const [live, setLive] = useState(kept?.live ?? false);
+  const [history, setHistory] = useState<History>(kept?.history ?? { past: [], future: [] });
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [upload, setUpload] = useState<Upload | null>(null);
+  const [dialog, setDialog] = useState<'name' | 'rename' | 'slot' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
+  const [discard, setDiscard] = useState<(() => void) | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const drawings = useLoad(loadDrawings);
+  const abort = useRef<AbortController | null>(null);
+  const { frames } = draft;
+  const frame = frames[Math.min(current, frames.length - 1)];
+  const blank = frame.every((led) => !led);
+  const animated = frames.length > 1;
+  const full = frames.length >= MAX_FRAMES;
+  const busy = playing !== null || upload !== null;
+  // The Ditoo Pro can't say what's in its Custom slots, so the drawings remember it. Whatever changes one here changes the other too.
+  const slot = drawings.data?.find((drawing) => drawing.id === draft.id)?.slot ?? null;
+
+  useEffect(() => {
+    kept = { draft, history, current, tool, color, mirror, ghost, live };
+  });
+
+  useEffect(() => {
+    if (live && playing === null) {
+      sendLive(frame);
+    }
+  }, [frame, live]);
+
+  // Plays on the canvas itself, each frame as long as the Ditoo Pro would show it. The strip marks which one it is.
+  useEffect(() => {
+    if (playing === null) {
+      return;
+    }
+
+    const timer = setTimeout(() => setPlaying((shown) => (shown === null ? null : (shown + 1) % frames.length)), draft.frameMs);
+    return () => clearTimeout(timer);
+  }, [playing, draft.frameMs, frames.length]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const typing = event.target instanceof HTMLInputElement && event.target.type !== 'range';
+      const key = event.key.toLowerCase();
+
+      if (typing || busy || dialog || event.altKey) {
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey) {
+        if (key === 's') {
+          event.preventDefault();
+          canSave && saveNow();
+        }
+
+        // Windows also has Ctrl+Y to redo.
+        if (key === 'z' || key === 'y') {
+          event.preventDefault();
+          event.shiftKey || key === 'y' ? redo() : undo();
+        }
+
+        return;
+      }
+
+      const picked = TOOLS.find((item) => item.key === key);
+
+      if (picked) {
+        setTool(picked.id);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const edit = (next: Frame[]) => {
+    setHistory({ past: [...history.past, frames].slice(-100), future: [] });
+    setDraft({ ...draft, frames: next, changed: true });
+  };
+
+  const undo = () => {
+    const previous = history.past.at(-1);
+
+    if (previous) {
+      setHistory({ past: history.past.slice(0, -1), future: [frames, ...history.future] });
+      setDraft({ ...draft, frames: previous, changed: true });
+      setCurrent(Math.min(current, previous.length - 1));
+    }
+  };
+
+  const redo = () => {
+    const [next, ...future] = history.future;
+
+    if (next) {
+      setHistory({ past: [...history.past, frames], future });
+      setDraft({ ...draft, frames: next, changed: true });
+      setCurrent(Math.min(current, next.length - 1));
+    }
+  };
+
+  // A stroke goes on the history once, when it starts.
+  const paint = (stretch: number[]) =>
+    setDraft((now) => {
+      const value = tool === 'eraser' ? 0 : color;
+      const cells = mirror ? stretch.flatMap((cell) => [cell, cell + 15 - 2 * (cell % 16)]) : stretch;
+      const target = now.frames[current];
+
+      if (cells.every((at) => target[at] === value)) {
+        return now;
+      }
+
+      const next = target.slice();
+      cells.forEach((at) => (next[at] = value));
+      return { ...now, frames: now.frames.map((item, i) => (i === current ? next : item)), changed: true };
+    });
+
+  // Gives whether a stroke starts here.
+  const press = (cell: number) => {
+    if (tool === 'picker') {
+      setColor(frame[cell]);
+      setPicks(picks + 1);
+      setTool('pen');
+      return false;
+    }
+
+    if (tool === 'fill') {
+      edit(frames.map((item, i) => (i === current ? fill(item, cell, color) : item)));
+      return false;
+    }
+
+    setHistory({ past: [...history.past, frames].slice(-100), future: [] });
+    return true;
+  };
+
+  const insert = (next: Frame) => {
+    edit([...frames.slice(0, current + 1), next, ...frames.slice(current + 1)]);
+    setCurrent(current + 1);
+  };
+
+  const move = (from: number, to: number) => {
+    const next = frames.slice();
+    next.splice(to, 0, ...next.splice(from, 1));
+    edit(next);
+    setCurrent(to);
+  };
+
+  const open = (next: Draft) => {
+    setPlaying(null);
+    setDraft(next);
+    setCurrent(0);
+    setHistory({ past: [], future: [] });
+  };
+
+  // Unsaved changes are only dropped once you say so.
+  const leave = (action: () => void) => (draft.changed ? setDiscard(() => action) : action());
+
+  // Saves over the open drawing, or adds a new one next to it.
+  const save = async ({ name = draft.name, asNew = false, quiet = false } = {}) => {
+    try {
+      let id = asNew ? null : draft.id;
+      const added = id === null;
+
+      if (id === null) {
+        id = (await createDrawing(name, frames, draft.frameMs)).id;
+      } else {
+        await updateDrawing(id, { name, frames, frameMs: draft.frameMs });
+      }
+
+      // You may have drawn on, or opened another one, while it was saving.
+      setDraft((now) => (now.id === draft.id ? { ...now, id, name, changed: now.frames !== frames || now.frameMs !== draft.frameMs } : now));
+      drawings.reload();
+
+      if (!quiet) {
+        showNotice(added ? `Added ${name} to Drawings` : `Saved ${name}`);
+      }
+
+      return id;
+    } catch (e) {
+      showError(failure(e));
+      return null;
+    }
+  };
+
+  const rename = async (name: string) => {
+    if (draft.id !== null) {
+      try {
+        await updateDrawing(draft.id, { name });
+        drawings.reload();
+      } catch (e) {
+        showError(failure(e));
+        return;
+      }
+    }
+
+    setDraft((now) => ({ ...now, name }));
+    setDialog(null);
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+
+    try {
+      if (slot === null || (await clearSlot(slot))) {
+        await deleteDrawing(draft.id!);
+        showNotice(`Deleted ${draft.name}`);
+        open(newDraft());
+        drawings.reload();
+        setDialog(null);
+      }
+    } catch (e) {
+      showError(failure(e));
+    }
+
+    setDeleting(false);
+  };
+
+  // Shows the drawing, or keeps it in a Custom slot. Progress goes in the button that started it, so nothing moves.
+  const send = async (toSlot: number | null, show = true) => {
+    const client = ditooClient();
+
+    if (!client) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const pictures = frames.map((item) => ({ pixels: toRgb(item), timeMs: draft.frameMs }));
+    const onProgress = ({ sentBytes, totalBytes }: UploadProgress) => setUpload({ slot: toSlot, sent: sentBytes / totalBytes });
+    const options = { signal: controller.signal, onProgress };
+    abort.current = controller;
+    setUpload({ slot: toSlot, sent: 0 });
+
+    try {
+      if (toSlot !== null) {
+        // Your drawings say which one is in which slot, so it's saved first.
+        const id = draft.id === null || draft.changed ? await save({ quiet: true }) : draft.id;
+
+        if (id === null) {
+          return;
+        }
+
+        await client.saveSlot(toSlot, encodeImageAnimation(pictures), options);
+
+        if (slot !== null && slot !== toSlot) {
+          await client.clearSlot(slot);
+        }
+
+        if (show) {
+          await client.showSlot(toSlot);
+          updateDitoo({ screen: 'custom', slot: toSlot });
+        }
+
+        await updateDrawing(id, { slot: toSlot });
+        showNotice(show ? `Added ${draft.name} to slot ${toSlot + 1}` : `Saved ${draft.name}, also in slot ${toSlot + 1}`);
+        drawings.reload();
+        setDialog(null);
+      } else if (animated) {
+        await client.sendFrames(pictures, options);
+        updateDitoo({ screen: null });
+      } else {
+        await client.sendStill(pictures[0].pixels);
+        updateDitoo({ screen: null });
+      }
+
+      return true;
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        showError(ditooFailure(e));
+      }
+
+      // It may still have the version from before, or half of the new one.
+      if (toSlot !== null && toSlot === slot) {
+        await updateDrawing(draft.id!, { slot: null }).catch(() => {});
+        drawings.reload();
+      }
+    } finally {
+      abort.current = null;
+      setUpload(null);
+    }
+  };
+
+  // A new drawing gets a name first. One in a Custom slot changes there too.
+  const canSave = draft.changed && !busy;
+  const saveNow = () => (draft.id === null ? setDialog('name') : slot === null ? save() : send(slot, false));
+
+  const removeFrame = () => {
+    edit(frames.filter((_, i) => i !== current));
+    setCurrent(Math.max(0, current - 1));
+  };
+
+  // An icon alone may not say what it does, so an alert does once it's on.
+  const toggle = (label: string, does: string, on: boolean, set: (on: boolean) => void) => {
+    set(!on);
+    showNotice(on ? `${label} off` : `${label} on. ${does}`);
+  };
+
+  // One panel, in the order it has on phones. On wider screens the tools and Send go next to the canvas, and the frames under both.
+  return (
+    <>
+      <Message error={drawings.error} />
+      <section aria-label="Editor" className={`${group} md:grid md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[auto_1fr_auto]`}>
+        <div className="p-4 md:row-span-2">
+          <div className="mb-3 flex flex-wrap items-center gap-y-1">
+            <div className="min-w-20 flex-1 whitespace-nowrap">
+              <button type="button" title="Rename" className="flex max-w-full items-center gap-1.5 text-left transition-opacity hover:opacity-70" onClick={() => setDialog('rename')}>
+                <span className="truncate text-body font-bold tracking-tight sm:text-title-2">{draft.name}</span>
+                <PencilSimpleIcon weight="bold" className="size-4 shrink-0 text-muted max-sm:hidden" aria-hidden="true" />
+              </button>
+              <p className="flex items-center gap-1.5 text-footnote text-muted">
+                {draft.changed && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
+                {draft.changed ? 'Unsaved' : draft.id !== null ? 'Saved' : 'New drawing'}
+              </p>
+            </div>
+            <div className="ml-auto flex items-center gap-0.5">
+              <button
+                type="button"
+                title="Mirror"
+                aria-label="Mirror"
+                aria-pressed={mirror}
+                disabled={busy}
+                className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
+                onClick={() => toggle('Mirror', 'Both halves draw at once', mirror, setMirror)}
+              >
+                <FlipHorizontalIcon weight="fill" className="size-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="Ghost frame"
+                aria-label="Ghost frame"
+                aria-pressed={ghost}
+                disabled={busy}
+                className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
+                onClick={() => toggle('Ghost frame', 'The frame before shows faintly', ghost, setGhost)}
+              >
+                <GhostIcon weight="fill" className="size-5" aria-hidden="true" />
+              </button>
+              <button type="button" title="Undo" className={topButton} aria-label="Undo" disabled={!history.past.length || busy} onClick={undo}>
+                <ArrowUUpLeftIcon weight="bold" className="size-5" aria-hidden="true" />
+              </button>
+              <button type="button" title="Redo" className={topButton} aria-label="Redo" disabled={!history.future.length || busy} onClick={redo}>
+                <ArrowUUpRightIcon weight="bold" className="size-5" aria-hidden="true" />
+              </button>
+              <button type="button" title="Save" className={`${primaryButton} ml-1 min-w-17`} disabled={!canSave} onClick={saveNow}>
+                {upload && upload.slot !== null && dialog !== 'slot' ? `${Math.round(upload.sent * 100)}%` : 'Save'}
+              </button>
+            </div>
+          </div>
+          <Canvas
+            pixels={playing === null ? frame : frames[playing]}
+            ghost={ghost && playing === null && current > 0 ? frames[current - 1] : null}
+            label={`${draft.name}, frame ${(playing ?? current) + 1}`}
+            disabled={busy}
+            onPress={press}
+            onStroke={paint}
+          />
+        </div>
+
+        <div className="flex flex-col gap-4 px-4 pb-4 md:border-l md:border-line md:pt-4">
+          <ToolPicker value={tool} disabled={busy} onChange={setTool} />
+          <ColorPicker label="Colour" colors={PALETTE} value={color} picks={picks} disabled={busy || tool === 'eraser' || tool === 'picker'} onChange={setColor} />
+        </div>
+
+        <div role="group" aria-label="Frames" className="flex flex-wrap items-center border-t border-line px-4 pt-3 pb-4 max-sm:pb-2.5 md:col-span-2 md:row-start-3">
+          <button
+            type="button"
+            title={playing === null ? 'Play' : 'Stop'}
+            className={`${iconButton} -ml-2`}
+            aria-label={playing === null ? 'Play' : 'Stop'}
+            disabled={!animated || upload !== null}
+            onClick={() => setPlaying(playing === null ? current : null)}
+          >
+            {playing === null ? <PlayIcon weight="fill" className="size-5" aria-hidden="true" /> : <StopIcon weight="fill" className="size-5" aria-hidden="true" />}
+          </button>
+          <span className="mr-2 ml-1 min-w-28 text-subheadline max-sm:flex-1 font-semibold tabular-nums">
+            Frame {(playing ?? current) + 1} of {frames.length}
+          </span>
+          <select
+            title="Time per frame"
+            aria-label="Time per frame"
+            className={`${inlineSelect} disabled:opacity-40`}
+            value={draft.frameMs}
+            disabled={!animated || upload !== null}
+            onChange={(event) => setDraft({ ...draft, frameMs: Number(event.target.value), changed: true })}
+          >
+            {FRAME_TIMES.map((ms) => (
+              <option key={ms} value={ms}>
+                {ms} ms
+              </option>
+            ))}
+          </select>
+          {/* Under the frames on phones. */}
+          <div className="flex items-center gap-0.5 max-sm:order-last max-sm:mt-1 max-sm:w-full max-sm:justify-between max-sm:px-3 sm:-mr-2 sm:ml-auto">
+            <button type="button" title={full ? FULL : 'Duplicate frame'} className={iconButton} aria-label="Duplicate frame" disabled={busy || full} onClick={() => insert(frame.slice())}>
+              <CopyIcon weight="fill" className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" title="Clear frame" className={iconButton} aria-label="Clear frame" disabled={busy || blank} onClick={() => setDialog('clear-frame')}>
+              <BroomIcon weight="fill" className="size-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              title="Delete frame"
+              className={iconButton}
+              aria-label="Delete frame"
+              disabled={busy || !animated}
+              onClick={() => (blank ? removeFrame() : setDialog('delete-frame'))}
+            >
+              <TrashIcon weight="fill" className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="w-full pt-2">
+            <FrameStrip frames={frames} current={playing ?? current} disabled={busy} full={full ? FULL : undefined} onPick={setCurrent} onAdd={() => insert(blankFrame())} onMove={move} />
+          </div>
+        </div>
+
+        <div className="border-t border-line md:col-start-2 md:row-start-2 md:border-l">
+          <div className="flex gap-2 p-4">
+            <SendButton
+              label="Send to Ditoo Pro"
+              frames={frames.length}
+              sent={upload?.slot === null ? upload.sent : null}
+              disabled={playing !== null || (upload !== null && upload.slot !== null)}
+              onSend={() => send(null)}
+              onCancel={() => abort.current?.abort()}
+            />
+            {/* Makes room for Cancel. */}
+            {!(animated && upload?.slot === null) && (
+              <button
+                type="button"
+                title="Live drawing"
+                aria-label="Live drawing"
+                aria-pressed={live}
+                disabled={busy}
+                className="flex w-12 shrink-0 items-center justify-center rounded-full bg-fill ring-accent transition duration-200 ease-out ring-inset hover:opacity-80 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent/10 aria-pressed:text-accent aria-pressed:ring-2"
+                onClick={() => toggle('Live drawing', 'The Ditoo Pro shows every change', live, setLive)}
+              >
+                <ScreencastIcon weight="fill" className="size-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-line border-t border-line">
+            {draft.id !== null && <Row label="Save as New Drawing…" disabled={busy} onClick={() => setDialog('name')} />}
+            <Row label="Add to Custom Screen…" disabled={busy} onClick={() => setDialog('slot')} />
+            {draft.id !== null && <Row label="Delete Drawing" danger disabled={busy} onClick={() => setDialog('delete')} />}
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-6 mb-2 flex items-center gap-1 pl-1">
+        <h2 className={`${sectionTitle} flex-1`}>Drawings</h2>
+        <button type="button" title="New drawing" className={rowButton} disabled={upload !== null} onClick={() => leave(() => open(newDraft()))}>
+          New
+        </button>
+      </div>
+      {drawings.data && (
+        <DrawingGrid
+          drawings={drawings.data}
+          current={draft.id}
+          disabled={upload !== null}
+          onPick={({ id, name, frames, frame_ms }) => leave(() => open({ id, name, frames, frameMs: frame_ms, changed: false }))}
+        />
+      )}
+
+      <TextDialog
+        open={dialog === 'name' || dialog === 'rename'}
+        title={dialog === 'rename' ? 'Rename Drawing' : draft.id === null ? 'Save Drawing' : 'Save as New Drawing'}
+        label="Name"
+        value={draft.name === 'Untitled' ? '' : dialog === 'name' && draft.id !== null ? `${draft.name.slice(0, 45)} copy` : draft.name}
+        onClose={() => setDialog(null)}
+        onSave={async (name) => {
+          if (dialog === 'rename') {
+            await rename(name);
+          } else if ((await save({ name, asNew: true })) !== null) {
+            setDialog(null);
+          }
+        }}
+      />
+
+      <SlotDialog
+        open={dialog === 'slot'}
+        name={draft.name}
+        frames={frames.length}
+        current={slot}
+        sent={upload && upload.slot !== null ? upload.sent : null}
+        drawings={drawings.data ?? []}
+        onAdd={(toSlot) => void send(toSlot)}
+        onClose={() => setDialog(null)}
+      />
+      <ConfirmDialog open={dialog === 'delete'} title={`Delete ${draft.name}?`} confirm="Delete" busy={deleting} onClose={() => setDialog(null)} onConfirm={remove}>
+        It's removed from your drawings{slot !== null && ` and from Custom slot ${slot + 1}`}. This can't be undone.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === 'clear-frame' || dialog === 'delete-frame'}
+        title={`${dialog === 'clear-frame' ? 'Clear' : 'Delete'} frame ${current + 1}?`}
+        confirm={dialog === 'clear-frame' ? 'Clear' : 'Delete'}
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          dialog === 'clear-frame' ? edit(frames.map((item, i) => (i === current ? blankFrame() : item))) : removeFrame();
+          setDialog(null);
+        }}
+      >
+        Undo brings it back.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={discard !== null}
+        title={`Discard changes to ${draft.name}?`}
+        confirm="Discard"
+        onClose={() => setDiscard(null)}
+        onConfirm={() => {
+          discard?.();
+          setDiscard(null);
+        }}
+      >
+        They aren't saved to your drawings.
+      </ConfirmDialog>
+    </>
+  );
+}
