@@ -1,11 +1,12 @@
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BroomIcon, CopyIcon, FlipHorizontalIcon, GhostIcon, PencilSimpleIcon, PlayIcon, ScreencastIcon, StopIcon, TrashIcon } from '@phosphor-icons/react';
 import { type UploadProgress, encodeImageAnimation } from 'ditoo-pro-controller';
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { clearSlot, ditooClient, ditooFailure, latest } from '../../lib/ditoo';
 import { updateDitoo } from '../../lib/ditooState';
 import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
 import { fill } from '../../lib/paint';
+import { readPicture } from '../../lib/pictures';
 import { showError, showNotice } from '../../lib/toast';
 import { group, iconButton, inlineSelect, primaryButton, rowButton, sectionTitle } from '../../lib/ui';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -15,6 +16,7 @@ import TextDialog from '../ui/TextDialog';
 import Canvas from './Canvas';
 import ColorPicker from './ColorPicker';
 import DrawingGrid from './DrawingGrid';
+import ExportDialog from './ExportDialog';
 import FrameStrip from './FrameStrip';
 import SendButton from './SendButton';
 import SlotDialog from './SlotDialog';
@@ -73,10 +75,12 @@ export default function DrawTab() {
   const [history, setHistory] = useState<History>(kept?.history ?? { past: [], future: [] });
   const [playing, setPlaying] = useState<number | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
-  const [dialog, setDialog] = useState<'name' | 'rename' | 'slot' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
+  const [dialog, setDialog] = useState<'name' | 'rename' | 'slot' | 'export' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const drawings = useLoad(loadDrawings);
+  const file = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const { frames } = draft;
   const frame = frames[Math.min(current, frames.length - 1)];
@@ -283,6 +287,33 @@ export default function DrawTab() {
     setDeleting(false);
   };
 
+  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!picked) {
+      return;
+    }
+
+    setImporting(true);
+
+    try {
+      const picture = await readPicture(picked);
+      const name = picked.name.replace(/\.[^.]+$/, '').slice(0, 50) || 'Imported';
+      leave(() => {
+        open({ id: null, name, frames: picture.frames, frameMs: Math.min(Math.max(picture.frameMs, 20), 5000), changed: true });
+
+        if (picture.total > picture.frames.length) {
+          showNotice(`Kept ${picture.frames.length} of its ${picture.total} frames`);
+        }
+      });
+    } catch (e) {
+      showError(`Couldn't read ${picked.name}: ${failure(e)}`);
+    }
+
+    setImporting(false);
+  };
+
   // Shows the drawing, or keeps it in a Custom slot. Progress goes in the button that started it, so nothing moves.
   const send = async (toSlot: number | null, show = true) => {
     const client = ditooClient();
@@ -450,11 +481,14 @@ export default function DrawTab() {
             disabled={!animated || upload !== null}
             onChange={(event) => setDraft({ ...draft, frameMs: Number(event.target.value), changed: true })}
           >
-            {FRAME_TIMES.map((ms) => (
-              <option key={ms} value={ms}>
-                {ms} ms
-              </option>
-            ))}
+            {/* An imported GIF can have another one. */}
+            {[...new Set([...FRAME_TIMES, draft.frameMs])]
+              .sort((a, b) => a - b)
+              .map((ms) => (
+                <option key={ms} value={ms}>
+                  {ms} ms
+                </option>
+              ))}
           </select>
           {/* Under the frames on phones. */}
           <div className="flex items-center gap-0.5 max-sm:order-last max-sm:mt-1 max-sm:w-full max-sm:justify-between max-sm:px-3 sm:-mr-2 sm:ml-auto">
@@ -508,6 +542,7 @@ export default function DrawTab() {
           <div className="divide-y divide-line border-t border-line">
             {draft.id !== null && <Row label="Save as New Drawing…" disabled={busy} onClick={() => setDialog('name')} />}
             <Row label="Add to Custom Screen…" disabled={busy} onClick={() => setDialog('slot')} />
+            <Row label="Export…" disabled={busy} onClick={() => setDialog('export')} />
             {draft.id !== null && <Row label="Delete Drawing" danger disabled={busy} onClick={() => setDialog('delete')} />}
           </div>
         </div>
@@ -515,6 +550,9 @@ export default function DrawTab() {
 
       <div className="mt-6 mb-2 flex items-center gap-1 pl-1">
         <h2 className={`${sectionTitle} flex-1`}>Drawings</h2>
+        <button type="button" title="Import an image or GIF" className={rowButton} disabled={importing || upload !== null} onClick={() => file.current?.click()}>
+          {importing ? 'Importing…' : 'Import'}
+        </button>
         <button type="button" title="New drawing" className={rowButton} disabled={upload !== null} onClick={() => leave(() => open(newDraft()))}>
           New
         </button>
@@ -527,6 +565,7 @@ export default function DrawTab() {
           onPick={({ id, name, frames, frame_ms }) => leave(() => open({ id, name, frames, frameMs: frame_ms, changed: false }))}
         />
       )}
+      <input ref={file} type="file" accept="image/*" className="hidden" onChange={importFile} />
 
       <TextDialog
         open={dialog === 'name' || dialog === 'rename'}
@@ -553,6 +592,7 @@ export default function DrawTab() {
         onAdd={(toSlot) => void send(toSlot)}
         onClose={() => setDialog(null)}
       />
+      <ExportDialog open={dialog === 'export'} name={draft.name} picture={{ frames, frameMs: draft.frameMs }} current={current} onClose={() => setDialog(null)} />
       <ConfirmDialog open={dialog === 'delete'} title={`Delete ${draft.name}?`} confirm="Delete" busy={deleting} onClose={() => setDialog(null)} onConfirm={remove}>
         It's removed from your drawings{slot !== null && ` and from Custom slot ${slot + 1}`}. This can't be undone.
       </ConfirmDialog>
