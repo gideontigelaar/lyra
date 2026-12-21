@@ -214,7 +214,7 @@ export default function App() {
       <div className="sticky top-0 z-20">
         {isDemo() && (
           <aside aria-label="Demo" className="bg-accent px-4 py-1.5 text-center text-footnote font-semibold text-white dark:text-navy-950">
-            Demo with sample data. Changes reset when you reload.{' '}
+            Demo with sample data. <span className="max-sm:hidden">Changes reset when you reload.</span>{' '}
             <a href="/login/" onClick={endDemo} className="underline underline-offset-2">
               Exit demo
             </a>
