@@ -1,11 +1,11 @@
 import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicNotesIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, TextTIcon, WaveformIcon } from '@phosphor-icons/react';
 import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_MARQUEE_LENGTH, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
 import { type ReactNode, useEffect, useState } from 'react';
-import { rgbOf } from '../../lib/colors';
 import { clearSlot, ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
 import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
+import { type Look, showScreen, storeLook, storedLook } from '../../lib/look';
 import { loadSettings } from '../../lib/settings';
 import { showError, showNotice } from '../../lib/toast';
 import { card, inlineSelect, input, pressable, rowButton, rowDangerButton } from '../../lib/ui';
@@ -45,65 +45,7 @@ const TYPING_MS = 600;
 // What it showed before it was turned off, to go back to.
 let before: Screen = 'clock';
 
-// How each screen looks. The Ditoo Pro can't tell, so the last choice is kept in this browser.
-interface Look {
-  clockStyle: number;
-  clockColor: number;
-  weather: boolean;
-  temperature: boolean;
-  date: boolean;
-  lightColor: number;
-  effect: number;
-  visualizer: number;
-  marquee: string;
-  marqueeColor: number;
-  marqueeSpeed: number;
-}
-
-const LOOK = 'ditoo-look';
-const DEFAULT_LOOK: Look = {
-  clockStyle: 0,
-  clockColor: 0xffffff,
-  weather: true,
-  temperature: true,
-  date: false,
-  lightColor: 0xffffff,
-  effect: LightEffect.Plain,
-  visualizer: 0,
-  marquee: 'Hello',
-  marqueeColor: 0xffffff,
-  marqueeSpeed: 15,
-};
-
-const storedLook = (): Look => {
-  try {
-    return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem(LOOK) ?? '{}') };
-  } catch {
-    return DEFAULT_LOOK;
-  }
-};
-
-const show = latest<{ screen: Screen; look: Look }>((client, { screen, look }) => {
-  switch (screen) {
-    case 'clock':
-      return client.showClock(look.clockStyle, rgbOf(look.clockColor), { weather: look.weather, temperature: look.temperature, date: look.date });
-    case 'light':
-      return client.showLight(rgbOf(look.lightColor), undefined, look.effect);
-    case 'cloud':
-      return client.showCloud();
-    case 'visualizer':
-      return client.showVisualizer(look.visualizer);
-    case 'custom':
-      return client.showCustom();
-    case 'marquee':
-      return client.showMarquee(look.marquee, { color: rgbOf(look.marqueeColor), speed: look.marqueeSpeed });
-    case 'lyrics':
-      return client.showLyrics();
-    case 'off':
-      return client.screenOff();
-  }
-});
-
+const show = latest<{ screen: Screen; look: Look }>((client, { screen, look }) => showScreen(client, screen, look));
 const sendBrightness = latest<number>((client, value) => client.setBrightness(value));
 const sendVolume = latest<number>((client, value) => client.setVolume(value));
 
@@ -161,9 +103,7 @@ export default function ScreenTab() {
     const updated = { ...look, ...next };
     setLook(updated);
 
-    try {
-      localStorage.setItem(LOOK, JSON.stringify(updated));
-    } catch {}
+    storeLook(updated);
 
     if (ditoo.screen) {
       show({ screen: ditoo.screen, look: updated });

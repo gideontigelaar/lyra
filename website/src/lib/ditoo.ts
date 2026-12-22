@@ -1,6 +1,7 @@
 import { type DeviceDateTime, DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
 import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
 import { failure } from './load';
+import { showScreen, storedLook } from './look';
 import { isDemoDitoo } from './session';
 import { loadSettings } from './settings';
 import { showError } from './toast';
@@ -213,6 +214,13 @@ const opened = async () => {
     }
   }, WEATHER_MS);
   await refreshDitoo();
+
+  // Something it can't name, like a picture from before, makes way for the clock.
+  if (!ditooState().screen) {
+    updateDitoo({ screen: 'clock' });
+    await onDitoo((connected) => showScreen(connected, 'clock', storedLook()));
+  }
+
   await sync();
 };
 
