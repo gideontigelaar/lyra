@@ -82,7 +82,7 @@ export default function DrawTab() {
   const [playing, setPlaying] = useState<number | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
   const [dialog, setDialog] = useState<'name' | 'rename' | 'text' | 'slot' | 'export' | 'delete' | null>(null);
-  const [discard, setDiscard] = useState<(() => void) | null>(null);
+  const [leaving, setLeaving] = useState<{ action: () => void; replace: boolean } | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const drawings = useLoad(loadDrawings);
@@ -234,8 +234,13 @@ export default function DrawTab() {
     setHistory({ past: [], future: [] });
   };
 
-  // Unsaved changes are only dropped once you say so.
-  const leave = (action: () => void) => (draft.changed ? setDiscard(() => action) : action());
+  // Unsaved changes are only dropped once you say so. A new drawing replaces what's there, and opening a saved one discards it.
+  const leave = (action: () => void, replace = false) => (draft.changed ? setLeaving({ action, replace }) : action());
+  const replaceWith = (next: Draft, then?: () => void) =>
+    leave(() => {
+      open(next);
+      then?.();
+    }, true);
 
   // Saves over the open drawing, or adds a new one next to it.
   const save = async ({ name = draft.name, asNew = false, quiet = false } = {}) => {
@@ -310,13 +315,11 @@ export default function DrawTab() {
     try {
       const picture = await readPicture(picked);
       const name = picked.name.replace(/\.[^.]+$/, '').slice(0, 50) || 'Imported';
-      leave(() => {
-        open({ id: null, name, frames: picture.frames, frameMs: Math.min(Math.max(picture.frameMs, 20), 5000), changed: true });
-
-        if (picture.total > picture.frames.length) {
-          showNotice(`Kept ${picture.frames.length} of its ${picture.total} frames`);
-        }
-      });
+      const kept = picture.frames.length;
+      replaceWith(
+        { id: null, name, frames: picture.frames, frameMs: Math.min(Math.max(picture.frameMs, 20), 5000), changed: true },
+        () => picture.total > kept && showNotice(`Kept ${kept} of its ${picture.total} frames`),
+      );
     } catch (e) {
       showError(`Couldn't read ${picked.name}: ${failure(e)}`);
     }
@@ -332,7 +335,7 @@ export default function DrawTab() {
     // The loop starts with the text in view, so its thumbnail isn't empty.
     const start = scrolls ? Math.round((16 * TEXT_PIXEL_MS) / frameMs) : 0;
     setDialog(null);
-    leave(() => open({ id: null, name: text, frames: [...letters.slice(start), ...letters.slice(0, start)].map((item) => fromRgb(item.pixels as Uint8Array)), frameMs, changed: true }));
+    replaceWith({ id: null, name: text, frames: [...letters.slice(start), ...letters.slice(0, start)].map((item) => fromRgb(item.pixels as Uint8Array)), frameMs, changed: true });
   };
 
   // Shows the drawing, or keeps it in a Custom slot. Progress goes in the button that started it, so nothing moves.
@@ -571,7 +574,7 @@ export default function DrawTab() {
         <button type="button" title="Import an image or GIF" className={rowButton} disabled={importing || upload !== null} onClick={() => file.current?.click()}>
           {importing ? 'Importing…' : 'Import'}
         </button>
-        <NewMenu disabled={upload !== null} onBlank={() => leave(() => open(newDraft()))} onText={() => setDialog('text')} />
+        <NewMenu disabled={upload !== null} onBlank={() => replaceWith(newDraft())} onText={() => setDialog('text')} />
       </div>
       {drawings.data && (
         <DrawingGrid
@@ -614,16 +617,16 @@ export default function DrawTab() {
         It's removed from your drawings{slot !== null && ` and from Custom slot ${slot + 1}`}. This can't be undone.
       </ConfirmDialog>
       <ConfirmDialog
-        open={discard !== null}
-        title={`Discard changes to ${draft.name}?`}
-        confirm="Discard"
-        onClose={() => setDiscard(null)}
+        open={leaving !== null}
+        title={leaving?.replace ? `Replace ${draft.name}?` : `Discard changes to ${draft.name}?`}
+        confirm={leaving?.replace ? 'Replace' : 'Discard'}
+        onClose={() => setLeaving(null)}
         onConfirm={() => {
-          discard?.();
-          setDiscard(null);
+          leaving?.action();
+          setLeaving(null);
         }}
       >
-        They aren't saved to your drawings.
+        {leaving?.replace ? (draft.id === null ? "It isn't saved to your drawings." : "Its changes aren't saved to your drawings.") : "They aren't saved to your drawings."}
       </ConfirmDialog>
     </>
   );
