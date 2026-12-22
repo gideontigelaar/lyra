@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { failure } from '../../lib/load';
 import { type Picture, exportPicture } from '../../lib/pictures';
-import { showError } from '../../lib/toast';
+import { showError, showNotice } from '../../lib/toast';
 import { group, inlineSelect, widePrimaryButton } from '../../lib/ui';
 import Dialog from '../ui/Dialog';
 import { Row } from '../ui/List';
@@ -28,10 +28,11 @@ function Options({ name, picture, current, onClose }: Omit<Props, 'open'>) {
   const thumb = (index: number) => <Matrix pixels={frames[index]} plain label="" aria-hidden="true" className="w-9 shrink-0" />;
 
   const save = async () => {
-    const single = frames.length > 1 ? `${name} ${frame + 1}` : name;
+    const exported = whole || frames.length === 1 ? name : `${name} ${frame + 1}`;
 
     try {
-      await exportPicture(whole ? name : single, whole ? picture : { ...picture, frames: [frames[frame]] }, size === 'large' ? 16 : 1);
+      await exportPicture(exported, whole ? picture : { ...picture, frames: [frames[frame]] }, size === 'large' ? 16 : 1);
+      showNotice(`Exported ${exported}`);
       onClose();
     } catch (e) {
       showError(failure(e));
