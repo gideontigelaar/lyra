@@ -81,7 +81,7 @@ export default function DrawTab() {
   const [history, setHistory] = useState<History>(kept?.history ?? { past: [], future: [] });
   const [playing, setPlaying] = useState<number | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
-  const [dialog, setDialog] = useState<'name' | 'rename' | 'text' | 'slot' | 'export' | 'delete' | 'clear-frame' | 'delete-frame' | null>(null);
+  const [dialog, setDialog] = useState<'name' | 'rename' | 'text' | 'slot' | 'export' | 'delete' | null>(null);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -166,6 +166,10 @@ export default function DrawTab() {
       setCurrent(Math.min(current, previous.length - 1));
     }
   };
+
+  // For an alert, which can be pressed after more has changed.
+  const latestUndo = useRef(undo);
+  latestUndo.current = undo;
 
   const redo = () => {
     const [next, ...future] = history.future;
@@ -403,9 +407,16 @@ export default function DrawTab() {
   const canSave = draft.changed && !busy;
   const saveNow = () => (draft.id === null ? setDialog('name') : slot === null ? save() : send(slot, false));
 
+  // Easy to press by accident, so their alerts have Undo. A question first would get in the way.
+  const clearFrame = () => {
+    edit(frames.map((item, i) => (i === current ? blankFrame() : item)));
+    showNotice(`Cleared frame ${current + 1}`, () => latestUndo.current());
+  };
+
   const removeFrame = () => {
     edit(frames.filter((_, i) => i !== current));
     setCurrent(Math.max(0, current - 1));
+    showNotice(`Deleted frame ${current + 1}`, () => latestUndo.current());
   };
 
   // One panel, in the order it has on phones. On wider screens the tools and Send go next to the canvas, and the frames under both.
@@ -509,17 +520,10 @@ export default function DrawTab() {
             <button type="button" title={full ? FULL : 'Duplicate frame'} className={iconButton} aria-label="Duplicate frame" disabled={busy || full} onClick={() => insert(frame.slice())}>
               <CopyIcon weight="fill" className="size-5" aria-hidden="true" />
             </button>
-            <button type="button" title="Clear frame" className={iconButton} aria-label="Clear frame" disabled={busy || blank} onClick={() => setDialog('clear-frame')}>
+            <button type="button" title="Clear frame" className={iconButton} aria-label="Clear frame" disabled={busy || blank} onClick={clearFrame}>
               <BroomIcon weight="fill" className="size-5" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              title="Delete frame"
-              className={iconButton}
-              aria-label="Delete frame"
-              disabled={busy || !animated}
-              onClick={() => (blank ? removeFrame() : setDialog('delete-frame'))}
-            >
+            <button type="button" title="Delete frame" className={iconButton} aria-label="Delete frame" disabled={busy || !animated} onClick={removeFrame}>
               <TrashIcon weight="fill" className="size-5" aria-hidden="true" />
             </button>
           </div>
@@ -608,18 +612,6 @@ export default function DrawTab() {
       <ExportDialog open={dialog === 'export'} name={draft.name} picture={{ frames, frameMs: draft.frameMs }} current={current} onClose={() => setDialog(null)} />
       <ConfirmDialog open={dialog === 'delete'} title={`Delete ${draft.name}?`} confirm="Delete" busy={deleting} onClose={() => setDialog(null)} onConfirm={remove}>
         It's removed from your drawings{slot !== null && ` and from Custom slot ${slot + 1}`}. This can't be undone.
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={dialog === 'clear-frame' || dialog === 'delete-frame'}
-        title={`${dialog === 'clear-frame' ? 'Clear' : 'Delete'} frame ${current + 1}?`}
-        confirm={dialog === 'clear-frame' ? 'Clear' : 'Delete'}
-        onClose={() => setDialog(null)}
-        onConfirm={() => {
-          dialog === 'clear-frame' ? edit(frames.map((item, i) => (i === current ? blankFrame() : item))) : removeFrame();
-          setDialog(null);
-        }}
-      >
-        Undo brings it back.
       </ConfirmDialog>
       <ConfirmDialog
         open={discard !== null}

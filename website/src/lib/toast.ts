@@ -1,6 +1,8 @@
 // Errors and confirmations float above the page as alerts instead of sitting in it. Plain DOM, so the sign-in pages can use it too.
 // The holder is a manual popover in the top layer. A modal dialog makes everything outside it inert, so while one is open the holder moves into it.
 const FADE_MS = 200;
+// One with Undo stays longer, so there's time to press it.
+const UNDO_MS = 6000;
 // At most 2 alerts show, newest on top. Another one pushes out the oldest.
 const MAX_ALERTS = 2;
 
@@ -63,7 +65,7 @@ const sentence = (text: string) => {
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 };
 
-const show = (kind: keyof typeof KINDS, message: string) => {
+const show = (kind: keyof typeof KINDS, message: string, undo?: () => void) => {
   const { role, ms, color, icon } = KINDS[kind];
   const text = sentence(message);
 
@@ -83,7 +85,7 @@ const show = (kind: keyof typeof KINDS, message: string) => {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'shrink-0 rounded-full px-2 py-0.5 font-semibold text-accent transition-opacity hover:opacity-70';
-  close.textContent = 'OK';
+  close.textContent = undo ? 'Undo' : 'OK';
 
   let timer = 0;
   const dismiss = () => {
@@ -99,7 +101,10 @@ const show = (kind: keyof typeof KINDS, message: string) => {
     }, FADE_MS);
   };
 
-  close.addEventListener('click', dismiss);
+  close.addEventListener('click', () => {
+    undo?.();
+    dismiss();
+  });
   item.append(mark, body, close);
   // The same message again replaces the one showing, and the oldest go once there are too many.
   [...dismissals.keys()].filter((other) => other.textContent?.startsWith(text)).forEach((other) => dismissals.get(other)?.());
@@ -109,10 +114,10 @@ const show = (kind: keyof typeof KINDS, message: string) => {
   box.prepend(item);
   // Once in, an alert doesn't slide in again when the holder moves into or out of a dialog.
   setTimeout(() => item.classList.remove('starting:-translate-y-2', 'starting:opacity-0'), FADE_MS);
-  timer = window.setTimeout(dismiss, ms);
+  timer = window.setTimeout(dismiss, undo ? UNDO_MS : ms);
 };
 
 export const showError = (message: string) => show('error', message);
 
-// A short confirmation of something that's done, like a copy or a removal.
-export const showNotice = (message: string) => show('notice', message);
+// A short confirmation of something that's done, like a copy or a removal. With a way back it has Undo instead of OK.
+export const showNotice = (message: string, undo?: () => void) => show('notice', message, undo);
