@@ -1,7 +1,7 @@
 import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicNotesIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, TextTIcon, WaveformIcon } from '@phosphor-icons/react';
 import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_MARQUEE_LENGTH, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
 import { type ReactNode, useEffect, useState } from 'react';
-import { clearSlot, ditooClient, latest, onDitoo, show, showSlot } from '../../lib/ditoo';
+import { clearSlot, ditooClient, latest, onDitoo, show } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
 import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
@@ -86,10 +86,11 @@ export default function ScreenTab() {
     return () => clearInterval(poll);
   }, []);
 
-  const pick = (screen: Screen) => {
+  // Custom starts with the first slot that has a drawing.
+  const pick = (screen: Screen, slot = ditoo.slot ?? Math.max(slots.findIndex(Boolean), 0)) => {
     storeBefore(screen === 'off' ? (ditoo.screen ?? 'clock') : null);
-    updateDitoo({ screen });
-    show({ screen, look });
+    updateDitoo(screen === 'custom' ? { screen, slot } : { screen });
+    show({ screen, look, slot });
   };
 
   const change = (next: Partial<Look>) => {
@@ -247,7 +248,7 @@ export default function ScreenTab() {
                       Clear
                     </button>
                   )}
-                  <ShowButton shown={ditoo.slot === slot} onClick={() => showSlot(slot)} />
+                  <ShowButton shown={ditoo.slot === slot} onClick={() => pick('custom', slot)} />
                 </span>
               }
             />

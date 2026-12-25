@@ -67,7 +67,7 @@ export const storeBefore = (screen: Screen | null) => {
   } catch {}
 };
 
-export const showScreen = (client: Ditoo, screen: Screen, look: Look) => {
+export const showScreen = (client: Ditoo, screen: Screen, look: Look, slot = 0) => {
   switch (screen) {
     case 'clock':
       return client.showClock(look.clockStyle, rgbOf(look.clockColor), { weather: look.weather, temperature: look.temperature, date: look.date });
@@ -78,7 +78,7 @@ export const showScreen = (client: Ditoo, screen: Screen, look: Look) => {
     case 'visualizer':
       return client.showVisualizer(look.visualizer);
     case 'custom':
-      return client.showCustom();
+      return client.showSlot(slot);
     case 'marquee':
       return client.showMarquee(look.marquee, { color: rgbOf(look.marqueeColor), speed: look.marqueeSpeed });
     case 'lyrics':

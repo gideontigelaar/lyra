@@ -21,7 +21,6 @@ export type Ditoo = Pick<
   | 'showLight'
   | 'showCloud'
   | 'showVisualizer'
-  | 'showCustom'
   | 'showLyrics'
   | 'screenOff'
   | 'setBrightness'
@@ -97,12 +96,6 @@ export const onDitoo = async <T>(command: (client: Ditoo) => Promise<T>): Promis
   }
 };
 
-export const showSlot = (slot: number) =>
-  onDitoo(async (connected) => {
-    await connected.showSlot(slot);
-    updateDitoo({ screen: 'custom', slot });
-  });
-
 export const clearSlot = (slot: number) =>
   onDitoo(async (connected) => {
     await connected.clearSlot(slot);
@@ -136,8 +129,8 @@ export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
 
 let shown: Screen | null = null;
 
-export const show = latest<{ screen: Screen; look: Look }>(async (connected, { screen, look }) => {
-  await showScreen(connected, screen, look);
+export const show = latest<{ screen: Screen; look: Look; slot?: number }>(async (connected, { screen, look, slot }) => {
+  await showScreen(connected, screen, look, slot);
 
   if (screen !== shown) {
     shown = screen;

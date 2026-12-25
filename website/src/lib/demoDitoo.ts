@@ -62,7 +62,6 @@ export const createDemoDitoo = (): Ditoo => {
     showLight: () => keep({ mode: DisplayMode.Light }),
     showCloud: () => keep({ mode: DisplayMode.Cloud }),
     showVisualizer: () => keep({ mode: DisplayMode.Visualizer }),
-    showCustom: () => keep({ mode: DisplayMode.Custom }),
     showLyrics: () => keep({ mode: NO_SCREEN }),
     // Like the real one, which says Light when it's off.
     screenOff: () => keep({ mode: DisplayMode.Light }),
