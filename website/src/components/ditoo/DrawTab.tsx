@@ -435,14 +435,16 @@ export default function DrawTab() {
         <div className="p-4 md:row-span-2">
           <div className="mb-3 flex flex-wrap items-center gap-y-1">
             <div className="min-w-20 flex-1 whitespace-nowrap">
-              <button type="button" title="Rename" className="flex max-w-full items-center gap-1.5 text-left transition-opacity hover:opacity-70" onClick={() => setDialog('rename')}>
+              <button type="button" title="Rename" className="flex max-w-full items-center gap-1 text-left transition-opacity hover:opacity-70" onClick={() => setDialog('rename')}>
                 <span className="truncate text-body font-bold tracking-tight sm:text-title-2">{draft.name}</span>
+                <span
+                  title="Unsaved changes"
+                  aria-hidden="true"
+                  className={`mt-0.5 size-2 shrink-0 self-start rounded-full bg-warning transition-opacity sm:mt-1 ${draft.changed ? '' : 'invisible opacity-0'}`}
+                />
                 <PencilSimpleIcon weight="bold" className="size-4 shrink-0 text-muted max-sm:hidden" aria-hidden="true" />
               </button>
-              <p className="flex items-center gap-1.5 text-footnote text-muted">
-                {draft.changed && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
-                {draft.changed ? 'Unsaved' : draft.id !== null ? 'Saved' : 'New drawing'}
-              </p>
+              <p className="sr-only">{draft.changed ? 'Unsaved' : draft.id !== null ? 'Saved' : 'New drawing'}</p>
             </div>
             <div className="ml-auto flex items-center gap-0.5">
               <button
