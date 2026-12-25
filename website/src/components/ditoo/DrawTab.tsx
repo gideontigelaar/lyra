@@ -101,10 +101,15 @@ export default function DrawTab() {
     kept = { draft, history, current, tool, color, mirror, ghost, live };
   });
 
+  // Opening Draw leaves the screen as it is, until something changes.
+  const opened = useRef(false);
+
   useEffect(() => {
-    if (live && playing === null) {
+    if (opened.current && live && playing === null) {
       sendLive(frame);
     }
+
+    opened.current = true;
   }, [frame, live]);
 
   // Plays on the canvas itself, each frame as long as the Ditoo Pro would show it. The strip marks which one it is.
