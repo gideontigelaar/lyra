@@ -9,7 +9,7 @@ import { failure, useLoad } from '../../lib/load';
 import { fill } from '../../lib/paint';
 import { readPicture } from '../../lib/pictures';
 import { showError, showNotice } from '../../lib/toast';
-import { group, iconButton, inlineSelect, primaryButton, rowButton, sectionTitle } from '../../lib/ui';
+import { group, iconButton, inlineSelect, rowButton, sectionTitle, wideSecondaryButton } from '../../lib/ui';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Row } from '../ui/List';
 import Message from '../ui/Message';
@@ -45,9 +45,6 @@ interface Upload {
   slot: number | null;
   sent: number;
 }
-
-// Four of these and Save fit next to the name on most phones.
-const topButton = `${iconButton} max-[24rem]:p-1.5`;
 
 const FRAME_TIMES = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
 
@@ -413,6 +410,7 @@ export default function DrawTab() {
 
   // A new drawing gets a name first. One in a Custom slot changes there too.
   const canSave = draft.changed && !busy;
+  const saveLabel = draft.id === null ? 'Save to Drawings…' : draft.changed ? 'Save Changes' : 'Saved';
   const saveNow = () => (draft.id === null ? setDialog('name') : slot === null ? save() : send(slot, false));
 
   // Easy to press by accident, so their alerts have Undo. A question first would get in the way.
@@ -433,8 +431,8 @@ export default function DrawTab() {
       <Message error={drawings.error} />
       <section aria-label="Editor" className={`${group} md:grid md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[auto_1fr_auto]`}>
         <div className="p-4 md:row-span-2">
-          <div className="mb-3 flex flex-wrap items-center gap-y-1">
-            <div className="min-w-20 flex-1 whitespace-nowrap">
+          <div className="mb-3 flex items-center gap-3">
+            <div className="min-w-0 flex-1 whitespace-nowrap">
               <button type="button" title="Rename" className="flex max-w-full items-center gap-1 text-left transition-opacity hover:opacity-70" onClick={() => setDialog('rename')}>
                 <span className="truncate text-body font-bold tracking-tight sm:text-title-2">{draft.name}</span>
                 <span
@@ -442,18 +440,18 @@ export default function DrawTab() {
                   aria-hidden="true"
                   className={`mt-0.5 size-2 shrink-0 self-start rounded-full bg-warning transition-opacity sm:mt-1 ${draft.changed ? '' : 'invisible opacity-0'}`}
                 />
-                <PencilSimpleIcon weight="bold" className="size-4 shrink-0 text-muted max-sm:hidden" aria-hidden="true" />
+                <PencilSimpleIcon weight="bold" className="size-4 shrink-0 text-muted" aria-hidden="true" />
               </button>
               <p className="sr-only">{draft.changed ? 'Unsaved' : draft.id !== null ? 'Saved' : 'New drawing'}</p>
             </div>
-            <div className="ml-auto flex items-center gap-0.5">
+            <div className="-mr-2 flex items-center gap-0.5">
               <button
                 type="button"
                 title="Mirror"
                 aria-label="Mirror"
                 aria-pressed={mirror}
                 disabled={busy}
-                className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
+                className={`${iconButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
                 onClick={() => setMirror(!mirror)}
               >
                 <FlipHorizontalIcon weight="fill" className="size-5" aria-hidden="true" />
@@ -464,19 +462,16 @@ export default function DrawTab() {
                 aria-label="Ghost frame"
                 aria-pressed={ghost}
                 disabled={busy}
-                className={`${topButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
+                className={`${iconButton} aria-pressed:bg-accent/10 aria-pressed:text-accent`}
                 onClick={() => setGhost(!ghost)}
               >
                 <GhostIcon weight="fill" className="size-5" aria-hidden="true" />
               </button>
-              <button type="button" title="Undo" className={topButton} aria-label="Undo" disabled={!history.past.length || busy} onClick={undo}>
+              <button type="button" title="Undo" className={iconButton} aria-label="Undo" disabled={!history.past.length || busy} onClick={undo}>
                 <ArrowUUpLeftIcon weight="bold" className="size-5" aria-hidden="true" />
               </button>
-              <button type="button" title="Redo" className={topButton} aria-label="Redo" disabled={!history.future.length || busy} onClick={redo}>
+              <button type="button" title="Redo" className={iconButton} aria-label="Redo" disabled={!history.future.length || busy} onClick={redo}>
                 <ArrowUUpRightIcon weight="bold" className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" title="Save" className={`${primaryButton} ml-1 min-w-17`} disabled={!canSave} onClick={saveNow}>
-                {upload && upload.slot !== null && dialog !== 'slot' ? `${Math.round(upload.sent * 100)}%` : 'Save'}
               </button>
             </div>
           </div>
@@ -543,7 +538,7 @@ export default function DrawTab() {
         </div>
 
         <div className="border-t border-line md:col-start-2 md:row-start-2 md:border-l">
-          <div className="flex gap-2 p-4">
+          <div className="flex gap-2 px-4 pt-4">
             <SendButton
               label="Send to Ditoo Pro"
               frames={frames.length}
@@ -566,6 +561,11 @@ export default function DrawTab() {
                 <ScreencastIcon weight="fill" className="size-5" aria-hidden="true" />
               </button>
             )}
+          </div>
+          <div className="flex px-4 pt-2 pb-4">
+            <button type="button" className={wideSecondaryButton} disabled={!canSave} onClick={saveNow}>
+              {upload && upload.slot !== null && dialog !== 'slot' ? `Saving ${Math.round(upload.sent * 100)}%` : saveLabel}
+            </button>
           </div>
           <div className="divide-y divide-line border-t border-line">
             {draft.id !== null && <Row label="Save as New Drawing…" disabled={busy} onClick={() => setDialog('name')} />}
