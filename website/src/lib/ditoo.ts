@@ -1,7 +1,7 @@
 import { type DeviceDateTime, DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
 import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
 import { failure } from './load';
-import { type Look, showScreen, storedLook } from './look';
+import { type Look, showScreen, storedBefore, storedLook } from './look';
 import { isDemoDitoo } from './session';
 import { loadSettings } from './settings';
 import { showError } from './toast';
@@ -203,7 +203,9 @@ export const refreshDitoo = async () => {
   let { screen } = ditooState();
 
   // It says Light when it's off, and nothing we know for text, so those stay until it shows something else.
-  if (deviceState && !(screen === 'off' && deviceState.mode === DisplayMode.Light) && !((screen === 'marquee' || screen === 'lyrics') && !SCREENS[deviceState.mode])) {
+  if (deviceState?.mode === DisplayMode.Light && (screen === 'off' || (!screen && storedBefore()))) {
+    screen = 'off';
+  } else if (deviceState && !((screen === 'marquee' || screen === 'lyrics') && !SCREENS[deviceState.mode])) {
     screen = SCREENS[deviceState.mode] ?? null;
   }
 

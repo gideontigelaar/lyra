@@ -5,7 +5,7 @@ import { clearSlot, ditooClient, latest, onDitoo, show, showSlot } from '../../l
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
 import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
-import { type Look, storeLook, storedLook } from '../../lib/look';
+import { type Look, storeBefore, storeLook, storedBefore, storedLook } from '../../lib/look';
 import { loadSettings } from '../../lib/settings';
 import { showError, showNotice } from '../../lib/toast';
 import { card, inlineSelect, input, pressable, rowButton, rowDangerButton } from '../../lib/ui';
@@ -41,9 +41,6 @@ const EFFECTS = Object.keys(LightEffect) as (keyof typeof LightEffect)[];
 const PLAY_POLL_MS = 10000;
 // The text starts over each time it's sent, so it waits until you pause typing.
 const TYPING_MS = 600;
-
-// What it showed before it was turned off, to go back to.
-let before: Screen = 'clock';
 
 const sendBrightness = latest<number>((client, value) => client.setBrightness(value));
 const sendVolume = latest<number>((client, value) => client.setVolume(value));
@@ -90,10 +87,7 @@ export default function ScreenTab() {
   }, []);
 
   const pick = (screen: Screen) => {
-    if (screen === 'off' && ditoo.screen) {
-      before = ditoo.screen;
-    }
-
+    storeBefore(screen === 'off' ? (ditoo.screen ?? 'clock') : null);
     updateDitoo({ screen });
     show({ screen, look });
   };
@@ -153,7 +147,7 @@ export default function ScreenTab() {
     <>
       <Message error={drawings.error} />
       <Section>
-        <Row label="Screen" detail={off ? 'Off' : 'On'} trailing={<Switch label="Screen" checked={!off} onChange={(on) => pick(on ? before : 'off')} />} />
+        <Row label="Screen" detail={off ? 'Off' : 'On'} trailing={<Switch label="Screen" checked={!off} onChange={(on) => pick(on ? (storedBefore() ?? 'clock') : 'off')} />} />
         <Slider
           label="Brightness"
           min={0}

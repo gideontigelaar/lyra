@@ -19,6 +19,7 @@ export interface Look {
 }
 
 const LOOK = 'ditoo-look';
+const BEFORE = 'ditoo-before';
 const DEFAULT_LOOK: Look = {
   clockStyle: 0,
   clockColor: 0xffffff,
@@ -44,6 +45,25 @@ export const storedLook = (): Look => {
 export const storeLook = (look: Look) => {
   try {
     localStorage.setItem(LOOK, JSON.stringify(look));
+  } catch {}
+};
+
+// What it showed before it was turned off, to go back to. The Ditoo Pro says Light when it's off, so this also tells that it is.
+export const storedBefore = () => {
+  try {
+    return localStorage.getItem(BEFORE) as Screen | null;
+  } catch {
+    return null;
+  }
+};
+
+export const storeBefore = (screen: Screen | null) => {
+  try {
+    if (screen) {
+      localStorage.setItem(BEFORE, screen);
+    } else {
+      localStorage.removeItem(BEFORE);
+    }
   } catch {}
 };
 
