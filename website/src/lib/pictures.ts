@@ -1,6 +1,6 @@
-import { rgbaToRgb } from 'ditoo-pro-controller';
+import { encodeImageAnimation, rgbaToRgb } from 'ditoo-pro-controller';
 import { toHex } from './colors';
-import { type Frame, MAX_FRAMES, fromRgb } from './drawings';
+import { type Frame, MAX_FRAMES, fromRgb, toRgb } from './drawings';
 import { encodeGif } from './gif';
 
 export interface Picture {
@@ -9,6 +9,10 @@ export interface Picture {
 }
 
 const FALLBACK_MS = 100;
+// A Custom slot has room for 8 KB. With more, it plays on into the next slot.
+const SLOT_BYTES = 8000;
+
+const evenly = (frames: Frame[], count: number) => Array.from({ length: count }, (_, i) => frames[Math.floor((i * frames.length) / count)]);
 
 // Keeps every nth frame of a long GIF, so the whole of it still plays in the same time.
 const thin = (frames: Frame[], times: number[]): Picture => {
@@ -18,8 +22,20 @@ const thin = (frames: Frame[], times: number[]): Picture => {
     return { frames, frameMs: Math.round(total / frames.length) };
   }
 
-  const kept = Array.from({ length: MAX_FRAMES }, (_, i) => frames[Math.floor((i * frames.length) / MAX_FRAMES)]);
-  return { frames: kept, frameMs: Math.round(total / MAX_FRAMES) };
+  return { frames: evenly(frames, MAX_FRAMES), frameMs: Math.round(total / MAX_FRAMES) };
+};
+
+// With as many frames as fit in a slot, in the same time.
+export const encodeSlot = ({ frames, frameMs }: Picture) => {
+  let count = frames.length;
+  let animation: Uint8Array;
+
+  do {
+    const timeMs = Math.round((frameMs * frames.length) / count);
+    animation = encodeImageAnimation(evenly(frames, count).map((frame) => ({ pixels: toRgb(frame), timeMs })));
+  } while (animation.length > SLOT_BYTES && --count > 0);
+
+  return { animation, count };
 };
 
 const scratch = (size: number) => {

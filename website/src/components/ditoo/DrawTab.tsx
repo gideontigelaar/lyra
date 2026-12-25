@@ -1,5 +1,5 @@
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BroomIcon, CopyIcon, FlipHorizontalIcon, GhostIcon, PencilSimpleIcon, PlayIcon, ScreencastIcon, StopIcon, TrashIcon } from '@phosphor-icons/react';
-import { type UploadProgress, encodeImageAnimation, renderText } from 'ditoo-pro-controller';
+import { type UploadProgress, renderText } from 'ditoo-pro-controller';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { rgbOf } from '../../lib/colors';
 import { clearSlot, ditooClient, ditooFailure, latest, leaveScreen, refreshDitoo } from '../../lib/ditoo';
@@ -7,7 +7,7 @@ import { updateDitoo } from '../../lib/ditooState';
 import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, fromRgb, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
 import { fill } from '../../lib/paint';
-import { readPicture } from '../../lib/pictures';
+import { encodeSlot, readPicture } from '../../lib/pictures';
 import { showError, showNotice } from '../../lib/toast';
 import { group, iconButton, inlineSelect, rowButton, sectionTitle, wideSecondaryButton } from '../../lib/ui';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -364,7 +364,8 @@ export default function DrawTab() {
           return;
         }
 
-        await client.saveSlot(toSlot, encodeImageAnimation(pictures), options);
+        const { animation, count } = encodeSlot({ frames, frameMs: draft.frameMs });
+        await client.saveSlot(toSlot, animation, options);
 
         if (slot !== null && slot !== toSlot) {
           await client.clearSlot(slot);
@@ -378,7 +379,7 @@ export default function DrawTab() {
         await updateDrawing(id, { slot: toSlot });
 
         if (show) {
-          showNotice(`Added ${draft.name} to slot ${toSlot + 1}`);
+          showNotice(`Added ${draft.name} to slot ${toSlot + 1}${count < frames.length ? ` with ${count} of its ${frames.length} frames` : ''}`);
         }
 
         drawings.reload();
