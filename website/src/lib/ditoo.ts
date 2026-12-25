@@ -91,7 +91,7 @@ export const onDitoo = async <T>(command: (client: Ditoo) => Promise<T>): Promis
     return await command(connected);
   } catch (e) {
     showError(ditooFailure(e));
-    refreshDitoo();
+    refreshDitoo(true);
     return undefined;
   }
 };
@@ -106,16 +106,15 @@ export const clearSlot = (slot: number) =>
 // For values that change fast, like a slider's: while one is on its way only the newest waits, so the Ditoo Pro never falls behind.
 export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
   let next: { value: T } | null = null;
-  let busy = false;
 
-  return async (value: T) => {
+  const sender = async (value: T) => {
     next = { value };
 
-    if (busy) {
+    if (sender.busy) {
       return;
     }
 
-    busy = true;
+    sender.busy = true;
 
     while (next) {
       const current = next.value;
@@ -123,8 +122,11 @@ export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
       await onDitoo((connected) => send(connected, current));
     }
 
-    busy = false;
+    sender.busy = false;
   };
+
+  sender.busy = false;
+  return sender;
 };
 
 let shown: Screen | null = null;
@@ -179,21 +181,26 @@ const sync = async () => {
   }
 };
 
-export const refreshDitoo = async () => {
+// After a failed switch, what the Ditoo Pro says counts and not what you picked.
+export const refreshDitoo = async (failed = false) => {
   const connected = ditooClient();
 
   if (!connected) {
     return;
   }
 
+  const start = ditooState();
+  const switching = show.busy && !failed;
+
   // Each on its own, so one the Ditoo Pro doesn't answer leaves the others.
   const read = <T>(command: () => Promise<T>) => command().catch(() => null);
   const deviceState = await read(() => connected.getState());
   const volume = await read(() => connected.getVolume());
   const playing = await read(() => connected.getPlayStatus());
-  const firmware = ditooState().firmware ?? (await read(() => connected.getFirmware()))?.[0] ?? null;
+  const firmware = start.firmware ?? (await read(() => connected.getFirmware()))?.[0] ?? null;
 
-  let { screen } = ditooState();
+  const now = ditooState();
+  let { screen } = now;
 
   // It says Light when it's off, and nothing we know for text, so those stay until it shows something else.
   if (deviceState?.mode === DisplayMode.Light && (screen === 'off' || (!screen && storedBefore()))) {
@@ -202,11 +209,12 @@ export const refreshDitoo = async () => {
     screen = SCREENS[deviceState.mode] ?? null;
   }
 
+  // What you changed while it was answering is newer than its answer.
   updateDitoo({
-    screen,
-    brightness: deviceState ? Math.min(deviceState.brightness, MAX_BRIGHTNESS) : ditooState().brightness,
-    volume: volume ?? ditooState().volume,
-    playing: playing ?? ditooState().playing,
+    screen: switching || show.busy || now.screen !== start.screen ? now.screen : screen,
+    brightness: deviceState && now.brightness === start.brightness ? Math.min(deviceState.brightness, MAX_BRIGHTNESS) : now.brightness,
+    volume: now.volume === start.volume ? (volume ?? now.volume) : now.volume,
+    playing: now.playing === start.playing ? (playing ?? now.playing) : now.playing,
     firmware,
   });
 };

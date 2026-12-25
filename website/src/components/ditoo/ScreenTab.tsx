@@ -2,7 +2,7 @@ import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicN
 import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_MARQUEE_LENGTH, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
 import { type ReactNode, useEffect, useState } from 'react';
 import { clearSlot, ditooClient, latest, onDitoo, show } from '../../lib/ditoo';
-import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
+import { type Screen, ditooState, updateDitoo, useDitoo } from '../../lib/ditooState';
 import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
 import { type Look, storeBefore, storeLook, storedBefore, storedLook } from '../../lib/look';
@@ -74,11 +74,12 @@ export default function ScreenTab() {
         return;
       }
 
+      const before = ditooState().playing;
       const playing = await ditooClient()
         ?.getPlayStatus()
         .catch(() => null);
 
-      if (typeof playing === 'boolean') {
+      if (typeof playing === 'boolean' && ditooState().playing === before) {
         updateDitoo({ playing });
       }
     }, PLAY_POLL_MS);
