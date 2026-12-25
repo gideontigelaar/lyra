@@ -1,7 +1,7 @@
 import { type DeviceDateTime, DisplayMode, DitooClient, MAX_BRIGHTNESS, WebBluetoothTransport, requestDitooDevice } from 'ditoo-pro-controller';
 import { type Screen, ditooState, emptyDitoo, updateDitoo } from './ditooState';
 import { failure } from './load';
-import { showScreen, storedLook } from './look';
+import { type Look, showScreen, storedLook } from './look';
 import { isDemoDitoo } from './session';
 import { loadSettings } from './settings';
 import { showError } from './toast';
@@ -54,6 +54,8 @@ export type Ditoo = Pick<
 >;
 
 const WEATHER_MS = 15 * 60000;
+// Turned on and off faster than it can switch, the Ditoo Pro may light up white instead.
+const SWITCH_MS = 500;
 
 const SCREENS: Record<number, Screen> = {
   [DisplayMode.Clock]: 'clock',
@@ -131,6 +133,17 @@ export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
     busy = false;
   };
 };
+
+let shown: Screen | null = null;
+
+export const show = latest<{ screen: Screen; look: Look }>(async (connected, { screen, look }) => {
+  await showScreen(connected, screen, look);
+
+  if (screen !== shown) {
+    shown = screen;
+    await sleep(SWITCH_MS);
+  }
+});
 
 // The time in the account's time zone, as the Ditoo Pro has none.
 const deviceTime = (): DeviceDateTime => {

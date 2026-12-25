@@ -1,11 +1,11 @@
 import { ClockIcon, CloudIcon, type Icon, ImageSquareIcon, LightbulbIcon, MusicNotesIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, TextTIcon, WaveformIcon } from '@phosphor-icons/react';
 import { LightEffect, MAX_BRIGHTNESS, MAX_CLOCK_STYLE, MAX_MARQUEE_LENGTH, MAX_VISUALIZER, MAX_VOLUME, SLOT_COUNT } from 'ditoo-pro-controller';
 import { type ReactNode, useEffect, useState } from 'react';
-import { clearSlot, ditooClient, latest, onDitoo, showSlot } from '../../lib/ditoo';
+import { clearSlot, ditooClient, latest, onDitoo, show, showSlot } from '../../lib/ditoo';
 import { type Screen, updateDitoo, useDitoo } from '../../lib/ditooState';
 import { loadDrawings, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
-import { type Look, showScreen, storeLook, storedLook } from '../../lib/look';
+import { type Look, storeLook, storedLook } from '../../lib/look';
 import { loadSettings } from '../../lib/settings';
 import { showError, showNotice } from '../../lib/toast';
 import { card, inlineSelect, input, pressable, rowButton, rowDangerButton } from '../../lib/ui';
@@ -45,7 +45,6 @@ const TYPING_MS = 600;
 // What it showed before it was turned off, to go back to.
 let before: Screen = 'clock';
 
-const show = latest<{ screen: Screen; look: Look }>((client, { screen, look }) => showScreen(client, screen, look));
 const sendBrightness = latest<number>((client, value) => client.setBrightness(value));
 const sendVolume = latest<number>((client, value) => client.setVolume(value));
 
