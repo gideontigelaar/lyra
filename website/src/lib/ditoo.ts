@@ -126,6 +126,7 @@ export const latest = <T>(send: (client: Ditoo, value: T) => Promise<void>) => {
   };
 
   sender.busy = false;
+  sender.drop = () => (next = null);
   return sender;
 };
 
@@ -139,6 +140,12 @@ export const show = latest<{ screen: Screen; look: Look; slot?: number }>(async 
     await sleep(SWITCH_MS);
   }
 });
+
+// For a drawing, which isn't one of its screens. A switch that still waits would hide it again.
+export const leaveScreen = () => {
+  show.drop();
+  updateDitoo({ screen: null });
+};
 
 // The time in the account's time zone, as the Ditoo Pro has none.
 const deviceTime = (): DeviceDateTime => {

@@ -2,7 +2,7 @@ import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BroomIcon, CopyIcon, FlipHorizonta
 import { type UploadProgress, encodeImageAnimation, renderText } from 'ditoo-pro-controller';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { rgbOf } from '../../lib/colors';
-import { clearSlot, ditooClient, ditooFailure, latest } from '../../lib/ditoo';
+import { clearSlot, ditooClient, ditooFailure, latest, leaveScreen, refreshDitoo } from '../../lib/ditoo';
 import { updateDitoo } from '../../lib/ditooState';
 import { type Frame, MAX_FRAMES, blankFrame, createDrawing, deleteDrawing, fromRgb, loadDrawings, toRgb, updateDrawing } from '../../lib/drawings';
 import { failure, useLoad } from '../../lib/load';
@@ -65,7 +65,7 @@ let kept: { draft: Draft; history: History; current: number; tool: Tool; color: 
 window.addEventListener('beforeunload', (event) => kept?.draft.changed && event.preventDefault());
 
 const sendLive = latest<Frame>((client, frame) => {
-  updateDitoo({ screen: null });
+  leaveScreen();
   return client.sendStill(toRgb(frame));
 });
 
@@ -381,12 +381,10 @@ export default function DrawTab() {
 
         drawings.reload();
         setDialog(null);
-      } else if (animated) {
-        await client.sendFrames(pictures, options);
-        updateDitoo({ screen: null });
       } else {
-        await client.sendStill(pictures[0].pixels);
-        updateDitoo({ screen: null });
+        // Before it's sent, as you can pick another screen in the meantime.
+        leaveScreen();
+        await (animated ? client.sendFrames(pictures, options) : client.sendStill(pictures[0].pixels));
       }
 
       return true;
@@ -394,6 +392,8 @@ export default function DrawTab() {
       if (!controller.signal.aborted) {
         showError(ditooFailure(e));
       }
+
+      refreshDitoo();
 
       // It may still have the version from before, or half of the new one.
       if (toSlot !== null && toSlot === slot) {
