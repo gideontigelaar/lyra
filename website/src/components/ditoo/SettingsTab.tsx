@@ -194,7 +194,7 @@ export default function SettingsTab() {
       </Section>
 
       <Section>
-        <Row label={<span className="text-accent">{unplaced ? 'Sync Time' : 'Sync Time and Weather'}</span>} detail={syncing ? 'Syncing…' : undefined} disabled={syncing} onClick={sync} />
+        <Row label={unplaced ? 'Sync Time' : 'Sync Time and Weather'} detail={syncing ? 'Syncing…' : undefined} action disabled={syncing} onClick={sync} />
       </Section>
 
       <Section title="Power">

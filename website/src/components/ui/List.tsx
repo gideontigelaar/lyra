@@ -31,18 +31,20 @@ interface RowProps {
   trailing?: ReactNode;
   href?: string;
   onClick?: () => void;
+  // Does something straight away instead of opening it, so without an arrow.
+  action?: boolean;
   danger?: boolean;
   disabled?: boolean;
 }
 
-export function Row({ label, icon, detail, trailing, href, onClick, danger, disabled }: RowProps) {
+export function Row({ label, icon, detail, trailing, href, onClick, action, danger, disabled }: RowProps) {
   const content = (
     <>
       {icon}
-      <span className={`min-w-0 flex-1 text-body ${danger ? 'text-danger' : ''}`}>{label}</span>
+      <span className={`min-w-0 flex-1 text-body ${danger ? 'text-danger' : action ? 'text-accent' : ''}`}>{label}</span>
       {detail && <span className="min-w-0 shrink truncate text-right text-body text-muted">{detail}</span>}
       {trailing}
-      {(href || (onClick && !danger)) && <CaretRightIcon className="size-4 shrink-0 text-muted/70" weight="bold" aria-hidden="true" />}
+      {(href || (onClick && !action && !danger)) && <CaretRightIcon className="size-4 shrink-0 text-muted/70" weight="bold" aria-hidden="true" />}
     </>
   );
 
